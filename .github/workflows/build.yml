@@ -1,0 +1,27 @@
+name: build-exe
+on:
+  push:
+    branches: [main]
+  workflow_dispatch:
+permissions:
+  contents: write
+jobs:
+  build:
+    runs-on: windows-latest
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-python@v5
+        with:
+          python-version: "3.13"
+      - name: Install
+        run: python -m pip install pygame numpy websockets sounddevice accessible_output2 arabic-reshaper python-bidi pyinstaller
+      - name: Build
+        run: python -m PyInstaller --noconfirm --clean --onefile --windowed --name TableGames --add-data "bear_sounds.zip;." --hidden-import bear_view --hidden-import games --hidden-import server --collect-all accessible_output2 --collect-all sounddevice --collect-all arabic_reshaper --exclude-module pkg_resources bear_rush.py
+      - name: Publish
+        uses: softprops/action-gh-release@v2
+        with:
+          tag_name: latest
+          name: TableGames
+          body: "حمّلي TableGames.exe وحطيه في مجلد على سطح المكتب وافتحيه."
+          files: dist/TableGames.exe
+          make_latest: true

@@ -36,7 +36,7 @@ except Exception as _ex:
     print("(الشكل البصري ما اشتغل:", _ex, ")")   # قوانين اللعبة نفسها (نفس الملف اللي على السيرفر)
 
 # عنوان السيرفر اللي يجي جاهز في ملف exe (عشان أصحابك ما يكتبونه). نحطه بعد ما نرفع السيرفر.
-DEFAULT_SERVER = ""
+DEFAULT_SERVER = "bear-rush.onrender.com"
 
 if getattr(sys, "frozen", False):          # شغال من ملف exe
     HERE = os.path.dirname(sys.executable)
@@ -436,6 +436,8 @@ def load_profile():
             p.update(json.load(f))
     except Exception:
         pass
+    if not p.get("server"):
+        p["server"] = DEFAULT_SERVER
     return p
 
 
