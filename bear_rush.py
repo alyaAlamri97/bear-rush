@@ -51,7 +51,7 @@ if not os.path.exists(SOUNDS_ZIP):
 MY_SOUNDS = os.path.join(HERE, "my_sounds")   # أصواتك: تغلب على كل الأصوات الثانية
 MAX_LEN = {"forest": 90, "win": 8, "lose": 6, "bear_roar": 6, "bear_die": 5, "eat": 5, "honey": 4,
            "bear_step": 3, "run": 2.5, "dice": 2.5}  # الباقي: ٤ ثواني
-VOICE_RATE, VOICE_FRAME = 16000, 320   # ٢٠ ملي ثانية
+VOICE_RATE, VOICE_FRAME = 48000, 960   # ٢٠ ملي ثانية، ٤٨ كيلوهيرتز
 
 
 # ====================================================================== الكلام
@@ -346,59 +346,277 @@ class Net:
             pass
 
 
+def _find_lib(pkg, names):
+    """يدور على مكتبة (dll) داخل حزمة بايثون، أو داخل ملف exe، أو في النظام."""
+    import ctypes
+    import ctypes.util
+    import importlib.util
+    dirs = []
+    try:
+        spec = importlib.util.find_spec(pkg)
+        if spec and spec.submodule_search_locations:
+            dirs += list(spec.submodule_search_locations)
+    except Exception:
+        pass
+    dirs += [os.path.join(RES, pkg), RES, HERE]
+    for d in dirs:
+        for n in names:
+            path = os.path.join(d, n)
+            if os.path.exists(path):
+                try:
+                    if os.name == "nt":
+                        os.add_dll_directory(d)
+                    return ctypes.CDLL(path)
+                except Exception as ex:
+                    print("(ما قدرت أفتح", path, ex, ")")
+    for n in names:
+        found = ctypes.util.find_library(n.replace("lib", "").split(".")[0])
+        if found:
+            try:
+                return ctypes.CDLL(found)
+            except Exception:
+                pass
+    return None
+
+
+class Opus:
+    """ضغط Opus (نفس اللي يستخدمه تيليقرام وواتساب) عن طريق ctypes."""
+    VOIP, SET_BITRATE, SET_COMPLEXITY, SET_SIGNAL, SIGNAL_VOICE = 2048, 4002, 4010, 4024, 3001
+
+    def __init__(self):
+        import ctypes
+        self.c = ctypes
+        self.lib = _find_lib("pyogg", ["opus.dll", "libopus.dll", "libopus-0.dll", "libopus.so.0", "libopus.so"])
+        if not self.lib:
+            raise OSError("opus مو موجود")
+        L = self.lib
+        L.opus_encoder_create.restype = ctypes.c_void_p
+        L.opus_encoder_create.argtypes = [ctypes.c_int, ctypes.c_int, ctypes.c_int, ctypes.POINTER(ctypes.c_int)]
+        L.opus_decoder_create.restype = ctypes.c_void_p
+        L.opus_decoder_create.argtypes = [ctypes.c_int, ctypes.c_int, ctypes.POINTER(ctypes.c_int)]
+        L.opus_encode.restype = ctypes.c_int
+        L.opus_encode.argtypes = [ctypes.c_void_p, ctypes.c_void_p, ctypes.c_int, ctypes.c_void_p, ctypes.c_int]
+        L.opus_decode.restype = ctypes.c_int
+        L.opus_decode.argtypes = [ctypes.c_void_p, ctypes.c_void_p, ctypes.c_int, ctypes.c_void_p, ctypes.c_int, ctypes.c_int]
+
+    def encoder(self, bitrate):
+        err = self.c.c_int()
+        enc = self.lib.opus_encoder_create(VOICE_RATE, 1, self.VOIP, self.c.byref(err))
+        if err.value != 0 or not enc:
+            raise OSError("opus encoder")
+        ctl = self.lib.opus_encoder_ctl
+        ctl(self.c.c_void_p(enc), self.c.c_int(self.SET_BITRATE), self.c.c_int(bitrate))
+        ctl(self.c.c_void_p(enc), self.c.c_int(self.SET_COMPLEXITY), self.c.c_int(10))
+        ctl(self.c.c_void_p(enc), self.c.c_int(self.SET_SIGNAL), self.c.c_int(self.SIGNAL_VOICE))
+        return enc
+
+    def decoder(self):
+        err = self.c.c_int()
+        dec = self.lib.opus_decoder_create(VOICE_RATE, 1, self.c.byref(err))
+        if err.value != 0 or not dec:
+            raise OSError("opus decoder")
+        return dec
+
+    def encode(self, enc, pcm16):
+        out = self.c.create_string_buffer(1500)
+        n = self.lib.opus_encode(enc, pcm16.ctypes.data, len(pcm16), out, 1500)
+        return out.raw[:n] if n > 0 else b""
+
+    def decode(self, dec, data):
+        """data=None يعني الحزمة ضاعت: Opus يخمّن صوت مكانها (PLC)."""
+        pcm = np.zeros(VOICE_FRAME, dtype=np.int16)
+        if data is None:
+            n = self.lib.opus_decode(dec, None, 0, pcm.ctypes.data, VOICE_FRAME, 0)
+        else:
+            n = self.lib.opus_decode(dec, data, len(data), pcm.ctypes.data, VOICE_FRAME, 0)
+        return pcm if n > 0 else np.zeros(VOICE_FRAME, dtype=np.int16)
+
+
+class Denoise:
+    """RNNoise: يشيل صوت المروحة والمكيف والكيبورد، ويعطي احتمال إن فيه كلام."""
+
+    def __init__(self):
+        import ctypes
+        self.c = ctypes
+        self.lib = _find_lib("pyrnnoise", ["rnnoise.dll", "librnnoise.so", "librnnoise.dylib"])
+        if not self.lib:
+            raise OSError("rnnoise مو موجود")
+        self.lib.rnnoise_create.restype = ctypes.c_void_p
+        self.lib.rnnoise_create.argtypes = [ctypes.c_void_p]
+        self.lib.rnnoise_process_frame.restype = ctypes.c_float
+        self.lib.rnnoise_process_frame.argtypes = [ctypes.c_void_p, ctypes.c_void_p, ctypes.c_void_p]
+        self.st = self.lib.rnnoise_create(None)
+        self.buf = np.zeros(480, dtype=np.float32)
+
+    def process(self, x):
+        """x: float32 بمقياس int16، طوله ٩٦٠. يرجع (الصوت النظيف، احتمال الكلام)."""
+        out = np.empty_like(x)
+        vad = 0.0
+        for k in (0, 480):
+            inp = np.ascontiguousarray(x[k:k + 480], dtype=np.float32)
+            res = np.empty(480, dtype=np.float32)
+            vad = max(vad, self.lib.rnnoise_process_frame(self.st, res.ctypes.data, inp.ctypes.data))
+            out[k:k + 480] = res
+        return out, vad
+
+
 class Voice:
-    """المايك والسماعة: يرسل صوتك لطاولتك، ويخلط أصوات أصحابك."""
+    """المايك والسماعة بجودة عالية:
+    ٤٨ كيلوهيرتز + Opus + إزالة ضوضاء RNNoise + تعديل مستوى الصوت + مخزن ضد التقطيع."""
+    BITRATE = 40000
+    PKT_OPUS, PKT_END = 2, 3
 
     def __init__(self):
         self.ok = False
         self.mic_on = True
         self.active = False         # داخل طاولة؟
         self.net = None
-        self.buffers = {}           # slot -> deque of frames
-        self.gate = 350
-        self.hang = 0
+        self.peers = {}             # slot -> {"dec", "q", "playing", "plc", "ended"}
         self.lock = threading.Lock()
+        self.open = False           # البوابة مفتوحة (يتكلم)
+        self.hang = 0
+        self.preroll = deque(maxlen=2)
+        self.gain = 1.0
+        self.hp_x = 0.0
+        self.hp_y = 0.0
+        self.play_level = 0.0       # مستوى صوت الأصحاب (عشان الصدى)
+        try:
+            self.opus = Opus()
+            self.enc = self.opus.encoder(self.BITRATE)
+        except Exception as ex:
+            print("(Opus ما اشتغل:", ex, ")")
+            self.opus = None
+        try:
+            self.dn = Denoise()
+        except Exception as ex:
+            print("(إزالة الضوضاء ما اشتغلت:", ex, ")")
+            self.dn = None
+        if not self.opus:
+            return
         try:
             import sounddevice as sd
             self.sd = sd
             self.inp = sd.InputStream(samplerate=VOICE_RATE, channels=1, dtype="int16",
-                                      blocksize=VOICE_FRAME, callback=self.mic_cb)
-            self.outp = sd.OutputStream(samplerate=VOICE_RATE, channels=1, dtype="int16",
-                                        blocksize=VOICE_FRAME, callback=self.spk_cb)
+                                      blocksize=VOICE_FRAME, latency="low", callback=self.mic_cb)
+            self.outp = sd.OutputStream(samplerate=VOICE_RATE, channels=1, dtype="float32",
+                                        blocksize=VOICE_FRAME, latency="low", callback=self.spk_cb)
             self.inp.start()
             self.outp.start()
             self.ok = True
         except Exception as ex:
             print("(المايك ما اشتغل:", ex, ")")
 
+    # ---------------------------------------------------------------- المايك
+    def clean(self, x):
+        """فلتر يشيل الهمهمة تحت ٨٠ هيرتز، وبعدها RNNoise."""
+        a = 0.9896      # ٨٠ هيرتز عند ٤٨ كيلو
+        y = np.empty_like(x)
+        px, py = self.hp_x, self.hp_y
+        for i in range(len(x)):          # ٩٦٠ عينة بس، سريع كفاية
+            py = a * (py + x[i] - px)
+            px = x[i]
+            y[i] = py
+        self.hp_x, self.hp_y = px, py
+        if self.dn:
+            return self.dn.process(y)
+        rms = float(np.sqrt(np.mean(y ** 2)))
+        return y, (1.0 if rms > 500 else 0.0)
+
     def mic_cb(self, data, frames, t, status):
         if not (self.mic_on and self.active and self.net):
+            self.open = False
             return
-        x = data[:, 0]
-        rms = float(np.sqrt(np.mean(x.astype(np.float32) ** 2)))
-        if rms > self.gate:
-            self.hang = 15       # نكمل ٣٠٠ ملي ثانية بعد ما تسكت
-        if self.hang > 0:
-            self.hang -= 1
-            self.net.send_bytes(x.tobytes())
+        try:
+            x = data[:, 0].astype(np.float32)
+            y, vad = self.clean(x)
+            rms = float(np.sqrt(np.mean(y ** 2))) + 1e-3
+            # ضد الصدى البسيط: لو أصحابك يتكلمون وصوتك مو أعلى منهم بوضوح، ما نفتح
+            echo = self.play_level > 0.02 and rms < self.play_level * 32768 * 0.6
+            if vad > 0.6 and not echo:
+                self.hang = 20          # نكمل ٤٠٠ ملي ثانية بعد ما تسكت
+            elif self.hang > 0:
+                self.hang -= 1
+            # تعديل المستوى بهدوء: نخلي الكلام حوالي -٢٠ dBFS
+            if vad > 0.6:
+                want = min(6.0, max(0.5, 2600.0 / rms))
+                self.gain += (want - self.gain) * 0.05
+            y = y * self.gain
+            peak = float(np.max(np.abs(y)))
+            if peak > 30000:
+                y *= 30000 / peak
+            pcm = y.astype(np.int16)
+            if self.hang > 0:
+                if not self.open:
+                    self.open = True
+                    for old in self.preroll:          # اللي قبل الكلمة بشوي عشان ما تنقطع أول حرف
+                        self.send(old)
+                    self.preroll.clear()
+                self.send(pcm)
+            else:
+                if self.open:
+                    fade = (pcm * np.linspace(1, 0, len(pcm))).astype(np.int16)
+                    self.send(fade)
+                    self.net.send_bytes(bytes([self.PKT_END]))
+                    self.open = False
+                self.preroll.append(pcm)
+        except Exception as ex:
+            print("(خطأ في المايك:", ex, ")")
 
+    def send(self, pcm):
+        pkt = self.opus.encode(self.enc, pcm)
+        if pkt:
+            self.net.send_bytes(bytes([self.PKT_OPUS]) + pkt)
+
+    # ---------------------------------------------------------------- السماعة
     def incoming(self, slot, data):
-        frame = np.frombuffer(data, dtype=np.int16)
+        if not data or not self.opus:
+            return
+        kind = data[0]
         with self.lock:
-            q = self.buffers.setdefault(slot, deque())
-            if len(q) > 25:      # تأخير كثير: نرمي القديم
-                q.clear()
-            q.append(frame)
+            p = self.peers.get(slot)
+            if p is None:
+                p = self.peers[slot] = {"dec": self.opus.decoder(), "q": deque(), "playing": False,
+                                        "plc": 0, "ended": False}
+            if kind == self.PKT_END:
+                p["ended"] = True
+                return
+            if kind != self.PKT_OPUS:
+                return                       # نسخة قديمة من اللعبة
+            p["ended"] = False
+            p["q"].append(self.opus.decode(p["dec"], bytes(data[1:])))
+            if len(p["q"]) > 12:             # تأخر كثير (النت علّق): نلحق
+                while len(p["q"]) > 4:
+                    p["q"].popleft()
 
     def spk_cb(self, out, frames, t, status):
-        mix = np.zeros(frames, dtype=np.int32)
+        mix = np.zeros(frames, dtype=np.float32)
         with self.lock:
-            for q in self.buffers.values():
+            for p in self.peers.values():
+                q = p["q"]
+                if not p["playing"]:
+                    # نبدأ لما يكون عندنا ٦٠ ملي ثانية مخزنة، أو الكلام خلص
+                    if len(q) >= 3 or (q and p["ended"]):
+                        p["playing"] = True
+                    else:
+                        continue
                 if q:
                     f = q.popleft()
-                    n = min(frames, len(f))
-                    mix[:n] += f[:n]
-        out[:, 0] = np.clip(mix, -32768, 32767).astype(np.int16)
+                    p["plc"] = 0
+                elif not p["ended"] and p["plc"] < 3:
+                    f = self.opus.decode(p["dec"], None)     # النت تأخر: Opus يكمّل الصوت
+                    p["plc"] += 1
+                else:
+                    p["playing"] = False
+                    continue
+                n = min(frames, len(f))
+                mix[:n] += f[:n].astype(np.float32) / 32768.0
+        level = float(np.sqrt(np.mean(mix ** 2)))
+        self.play_level = max(level, self.play_level * 0.9)
+        # ليميتر ناعم لو تكلموا كلهم مرة وحدة
+        peak = float(np.max(np.abs(mix))) if frames else 0
+        if peak > 0.95:
+            mix = np.tanh(mix)
+        out[:, 0] = mix
 
 
 # ====================================================================== الملف الشخصي

@@ -15,7 +15,8 @@
 ------------------------------------------
 التثبيت (مرة وحدة بس)، في cmd:
 
-py -3.13 -m pip install pygame numpy websockets sounddevice accessible_output2 arabic-reshaper python-bidi
+py -3.13 -m pip install pygame numpy websockets sounddevice accessible_output2 arabic-reshaper python-bidi pyogg==0.6.14a1
+py -3.13 -m pip install --no-deps pyrnnoise
 
 التشغيل، من داخل مجلد Bear rush:
 
