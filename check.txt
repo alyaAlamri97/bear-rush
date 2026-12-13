@@ -1,8 +1,0 @@
-github.com
-  ✓ Logged in to github.com account alyaAlamri97 (keyring)
-  - Active account: true
-  - Git operations protocol: https
-  - Token: gho_************************************
-  - Token scopes: 'gist', 'read:org', 'repo', 'workflow'
-no git remotes found
-fatal: your current branch 'main' does not have any commits yet
