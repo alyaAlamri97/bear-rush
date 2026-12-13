@@ -1,0 +1,6 @@
+profile.json
+my_sounds/
+__pycache__/
+build/
+dist/
+*.spec
