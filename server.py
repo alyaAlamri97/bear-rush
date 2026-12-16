@@ -470,8 +470,8 @@ class BearGame:
 
 
 # ============================================================== السيرفر
-GAME_NAMES = {"bear": "اندفاع الدب", "farkle": "فاركل", "jackaroo": "جاكارو"}
-MAX_SEATS = {"bear": 6, "farkle": 6, "jackaroo": 4}
+GAME_NAMES = {"bear": "اندفاع الدب", "farkle": "فاركل", "jackaroo": "جاكارو", "uno": "أونو", "domino": "دومينو"}
+MAX_SEATS = {"bear": 6, "farkle": 6, "jackaroo": 4, "uno": 8, "domino": 4}
 
 
 def check_players(game, n):
@@ -488,6 +488,10 @@ def check_players(game, n):
 def make_game(game, players, opts, emit, timed):
     if game == "farkle":
         return games.FarkleGame(players, opts.get("target", 1000), emit=emit, timed=timed)
+    if game == "uno":
+        return games.UnoGame(players, opts.get("uno_target", 500), emit=emit, timed=timed)
+    if game == "domino":
+        return games.DominoGame(players, opts.get("limit", 100), opts.get("dteams", False), emit=emit, timed=timed)
     if game == "jackaroo":
         return games.JackarooGame(players, opts.get("mode", "regular"), opts.get("teams", True),
                                   emit=emit, timed=timed)
@@ -501,7 +505,8 @@ class Table:
         self.members = [host]   # البشر
         self.bots = []          # ["medium", ...]
         self.game_type = "bear"
-        self.opts = {"finish": DEFAULT_FINISH, "target": 1000, "mode": "regular", "teams": True}
+        self.opts = {"finish": DEFAULT_FINISH, "target": 1000, "mode": "regular", "teams": True,
+                     "uno_target": 500, "limit": 100, "dteams": False}
         self.game = None
 
     @property
@@ -686,6 +691,12 @@ class Server:
                     t.opts["mode"] = val
                 elif key == "teams" and isinstance(val, bool):
                     t.opts["teams"] = val
+                elif key == "uno_target" and val in games.UNO_TARGETS:
+                    t.opts["uno_target"] = val
+                elif key == "limit" and val in games.DOM_LIMITS:
+                    t.opts["limit"] = val
+                elif key == "dteams" and isinstance(val, bool):
+                    t.opts["dteams"] = val
             elif kind == "add_bot":
                 if len(t.members) + len(t.bots) < MAX_SEATS[t.game_type]:
                     t.bots.append(msg.get("level", "medium"))

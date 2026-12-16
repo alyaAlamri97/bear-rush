@@ -349,7 +349,7 @@ class View:
         s = self.s
         t = time.time() - self.t0
         st = app.state if (app.state and "players" in app.state) else None
-        if st and st.get("game") in ("farkle", "jackaroo"):
+        if st and st.get("game") in ("farkle", "jackaroo", "uno", "domino"):
             return self.draw_table_game(app, st, dt, t)
         # تبريد المؤثرات
         for a in ("shake", "roar", "hurt", "flash", "dice"):
@@ -792,22 +792,32 @@ def _table_game(self, app, st, dt, t):
     center = (W // 2 + ox, sh // 2 + oy)
     if st["game"] == "farkle":
         self.draw_farkle(scene, st, app, t, center)
+    elif st["game"] == "uno":
+        self.draw_uno(scene, st, app, t, center)
+    elif st["game"] == "domino":
+        self.draw_domino(scene, st, app, t, center)
     else:
         self.draw_jackaroo(scene, st, app, t, center)
     s.blit(scene, (0, HEADER))
     # العنوان
     pygame.draw.rect(s, (24, 26, 34), (0, 0, W, HEADER))
-    name = self.f_mid.render(ar("فاركل" if st["game"] == "farkle" else
-                                ("جاكارو المعقدة" if st.get("complex") else "جاكارو")), True, (255, 215, 140))
+    title = {"farkle": "فاركل", "uno": "أونو", "domino": "دومينو"}.get(
+        st["game"], "جاكارو المعقدة" if st.get("complex") else "جاكارو")
+    name = self.f_mid.render(ar(title), True, (255, 215, 140))
     s.blit(name, name.get_rect(topright=(W - 16, 8)))
     if st.get("phase") == "over":
         info = "خلصت الجولة" + (f"، الفائز: {st['winner']}" if st.get("winner") else "")
     else:
-        info = ("دورك" if st.get("turn") == app.me else f"دور: {st.get('turn')}")
+        info = ("بين الجولات…" if not st.get("turn") else
+                ("دورك" if st.get("turn") == app.me else f"دور: {st.get('turn')}"))
     it = self.f.render(ar(info), True, (255, 255, 200))
     s.blit(it, it.get_rect(topright=(W - 16, 36)))
     if st["game"] == "farkle":
         sub = self.f.render(ar(f"الهدف {st['target']} نقطة"), True, (190, 200, 210))
+    elif st["game"] == "uno":
+        sub = self.f.render(ar(f"الهدف {st['target']}  •  الكومة {st['deck']}  •  الاتجاه {'←' if st['dir'] < 0 else '→'}"), True, (190, 200, 210))
+    elif st["game"] == "domino":
+        sub = self.f.render(ar(f"الحد {st['limit']}  •  الكومة {st['boneyard']}"), True, (190, 200, 210))
     else:
         sub = self.f.render(ar(f"الأوراق الباقية في الكومة: {st.get('deck', 0)}"), True, (190, 200, 210))
     s.blit(sub, (20, 20))
@@ -821,7 +831,20 @@ def _table_game(self, app, st, dt, t):
         pygame.draw.rect(s, (48, 44, 26) if p["name"] == st.get("turn") else (34, 36, 46), r, border_radius=10)
         if p["name"] == app.me:
             pygame.draw.rect(s, (230, 230, 240), r, 2, border_radius=10)
-        if st["game"] == "farkle":
+        if st["game"] in ("uno", "domino"):
+            col = HUMAN_COLORS[i % len(HUMAN_COLORS)]
+            nm = self.f.render(ar(p["name"]), True, (255, 255, 255) if not p.get("out") else (130, 130, 140))
+            s.blit(nm, nm.get_rect(topright=(r.right - 10, r.y + 6)))
+            sc = self.f_mid.render(str(p["score"]), True, col)
+            s.blit(sc, (r.x + 10, r.y + 6))
+            what = "أوراق" if st["game"] == "uno" else "قطع"
+            l2 = self.f_small.render(ar(f"{what} {p['cards']}" + ("  •  طالع" if p.get("out") else "")), True, (190, 200, 210))
+            s.blit(l2, l2.get_rect(topright=(r.right - 12, r.y + 40)))
+            # ظهر الأوراق الصغيرة
+            for k in range(min(p["cards"], 12)):
+                pygame.draw.rect(s, (200, 40, 40) if st["game"] == "uno" else (240, 236, 225),
+                                 (r.x + 10 + k * 7, r.y + 40, 10, 16), border_radius=2)
+        elif st["game"] == "farkle":
             col = HUMAN_COLORS[i % len(HUMAN_COLORS)]
             nm = self.f.render(ar(p["name"]), True, (255, 255, 255))
             s.blit(nm, nm.get_rect(topright=(r.right - 10, r.y + 6)))
@@ -966,3 +989,129 @@ def _draw_jackaroo(self, s, st, app, t, center):
 View.draw_table_game = _table_game
 View.draw_farkle = _draw_farkle
 View.draw_jackaroo = _draw_jackaroo
+
+
+# ====================================================================== أونو والدومينو
+UCOL = {"Y": (245, 200, 30), "R": (220, 45, 45), "G": (40, 165, 75), "B": (35, 110, 220), "W": (25, 25, 30)}
+USYM = {"S": "⦸", "V": "⇄", "D2": "+2", "W": "W", "W4": "+4"}
+
+
+def draw_uno_card(s, x, y, w, h, card, hi=False, chosen=None):
+    col, val = card
+    r = pygame.Rect(x, y, w, h)
+    pygame.draw.rect(s, (255, 255, 255), r, border_radius=10)
+    inner = r.inflate(-8, -8)
+    pygame.draw.rect(s, UCOL[col], inner, border_radius=8)
+    if col == "W":       # الجوكر: أربع ألوان
+        for k, c in enumerate("RYGB"):
+            q = pygame.Rect(0, 0, inner.w // 2 - 4, inner.h // 2 - 4)
+            q.topleft = (inner.x + 3 + (k % 2) * inner.w // 2, inner.y + 3 + (k // 2) * inner.h // 2)
+            pygame.draw.rect(s, UCOL[c] if not chosen or chosen == c else mixc(UCOL[c], (0, 0, 0), 0.6), q, border_radius=6)
+    ell(s, (255, 255, 255), (inner.centerx - inner.w * 0.38, inner.centery - inner.h * 0.3, inner.w * 0.76, inner.h * 0.6))
+    txt = USYM.get(val, val)
+    f = font(int(h * (0.34 if len(txt) < 2 else 0.26)), True)
+    t = f.render(txt, True, UCOL[col] if col != "W" else (20, 20, 20))
+    s.blit(t, t.get_rect(center=inner.center))
+    sm = font(int(h * 0.14), True).render(txt, True, (255, 255, 255))
+    s.blit(sm, (inner.x + 3, inner.y + 2))
+    if hi:
+        pygame.draw.rect(s, (255, 230, 90), r, 3, border_radius=10)
+
+
+def _draw_uno(self, s, st, app, t, center):
+    cx, cy = center
+    # الكومة
+    for k in range(4):
+        pygame.draw.rect(s, (255, 255, 255), (cx - 170 + k * 2, cy - 110 - k * 2, 96, 140), border_radius=10)
+        pygame.draw.rect(s, (25, 25, 30), (cx - 166 + k * 2, cy - 106 - k * 2, 88, 132), border_radius=8)
+    lab = font(22, True).render("UNO", True, (230, 40, 40))
+    s.blit(lab, lab.get_rect(center=(cx - 120, cy - 45)))
+    # الورقة اللي فوق
+    top = tuple(st["top"])
+    draw_uno_card(s, cx - 20, cy - 115, 110, 155, top, chosen=st["color"] if top[0] == "W" else None)
+    if top[0] == "W":
+        circ(s, UCOL[st["color"]], (cx + 125, cy - 40), 18)
+        pygame.draw.circle(s, (255, 255, 255), (int(cx + 125), int(cy - 40)), 18, 2)
+    # اتجاه اللعب
+    arr = self.f_mid.render("↻" if st["dir"] > 0 else "↺", True, (230, 240, 230))
+    s.blit(arr, arr.get_rect(center=(cx + 125, cy + 10)))
+    # أوراقي: مرتبة بالألوان
+    me = next((p for p in st["players"] if p["name"] == app.me), None)
+    if me and me.get("hand"):
+        hand = me["hand"]
+        n = len(hand)
+        cw, ch = 64, 92
+        step = min(cw + 6, (W - 80) / max(1, n))
+        x0 = W / 2 - (step * (n - 1) + cw) / 2
+        my_turn = st.get("turn") == app.me
+        for k, c in enumerate(hand):
+            c = tuple(c)
+            playable = c[0] == "W" or c[0] == st["color"] or (c[1] == top[1] and top[0] != "W")
+            y = s.get_height() - ch - 12 - (10 if (my_turn and playable) else 0)
+            draw_uno_card(s, x0 + k * step, y, cw, ch, c, hi=my_turn and playable)
+
+
+def draw_tile(s, x, y, a, b, size=26, vertical=False, hi=False):
+    """قطعة دومينو. size = طول المربع الواحد."""
+    w, h = (size, size * 2) if vertical else (size * 2, size)
+    r = pygame.Rect(0, 0, w, h)
+    r.center = (x, y)
+    pygame.draw.rect(s, (0, 0, 0), r.move(2, 3), border_radius=5)
+    pygame.draw.rect(s, (246, 242, 230), r, border_radius=5)
+    pygame.draw.rect(s, (255, 220, 90) if hi else (120, 110, 95), r, 2 if not hi else 3, border_radius=5)
+    if vertical:
+        pygame.draw.line(s, (120, 110, 95), (r.x + 4, r.centery), (r.right - 4, r.centery), 2)
+        halves = ((r.centerx, r.y + size / 2, a), (r.centerx, r.bottom - size / 2, b))
+    else:
+        pygame.draw.line(s, (120, 110, 95), (r.centerx, r.y + 4), (r.centerx, r.bottom - 4), 2)
+        halves = ((r.x + size / 2, r.centery, a), (r.right - size / 2, r.centery, b))
+    pos = {1: [(0, 0)], 2: [(-1, -1), (1, 1)], 3: [(-1, -1), (0, 0), (1, 1)], 4: [(-1, -1), (1, -1), (-1, 1), (1, 1)],
+           5: [(-1, -1), (1, -1), (0, 0), (-1, 1), (1, 1)], 6: [(-1, -1), (1, -1), (-1, 0), (1, 0), (-1, 1), (1, 1)], 0: []}
+    for hx, hy, v in halves:
+        for px, py in pos[v]:
+            circ(s, (25, 25, 30), (hx + px * size * 0.26, hy + py * size * 0.26), max(2, size * 0.09))
+
+
+def _draw_domino(self, s, st, app, t, center):
+    cx, cy = center
+    chain = st["chain"]
+    size = 24
+    if chain:
+        # السلسلة في سطرين لو طويلة، الدبل عمودي
+        widths = [size if a == b else size * 2 for a, b in chain]
+        gap = 4
+        total = sum(widths) + gap * (len(chain) - 1)
+        max_w = W - 120
+        scale = min(1.0, max_w / total)
+        sz = size * scale
+        widths = [w * scale for w in widths]
+        total = sum(widths) + gap * (len(chain) - 1)
+        x = W / 2 - total / 2
+        y = cy - 50
+        for (a, b), wdt in zip(chain, widths):
+            draw_tile(s, x + wdt / 2, y, a, b, sz, vertical=(a == b))
+            x += wdt + gap
+        l = self.f_small.render(ar(f"يسار {chain[0][0]}"), True, (230, 240, 220))
+        r_ = self.f_small.render(ar(f"يمين {chain[-1][1]}"), True, (230, 240, 220))
+        s.blit(l, l.get_rect(midtop=(W / 2 - total / 2 + 20, y + sz + 8)))
+        s.blit(r_, r_.get_rect(midtop=(W / 2 + total / 2 - 20, y + sz + 8)))
+    else:
+        msg = self.f_mid.render(ar("الطاولة فاضية… ينتظر أكبر دبل"), True, (210, 230, 210))
+        s.blit(msg, msg.get_rect(center=(cx, cy - 50)))
+    # الكومة
+    for k in range(min(st["boneyard"], 14)):
+        pygame.draw.rect(s, (40, 40, 45), (30 + (k % 7) * 18, 30 + (k // 7) * 34, 15, 30), border_radius=3)
+    me = next((p for p in st["players"] if p["name"] == app.me), None)
+    if me and me.get("hand"):
+        hand = me["hand"]
+        my_turn = st.get("turn") == app.me
+        ends = (chain[0][0], chain[-1][1]) if chain else None
+        step = 70
+        x0 = W / 2 - step * (len(hand) - 1) / 2
+        for k, (a, b) in enumerate(hand):
+            ok = my_turn and (ends is None or a in ends or b in ends)
+            draw_tile(s, x0 + k * step, s.get_height() - 60 - (8 if ok else 0), a, b, 26, vertical=True, hi=ok)
+
+
+View.draw_uno = _draw_uno
+View.draw_domino = _draw_domino

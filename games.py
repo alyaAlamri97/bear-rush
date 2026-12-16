@@ -917,3 +917,667 @@ class JackarooGame(BaseGame):
         elif self.deadline and now >= self.deadline:
             self.say(f"خلص وقت {p['name']}، وانلعبت عنه حركة.")
             self.do(p, self.bot_choice(p))
+
+
+# ============================================================================ أونو (مثل RS Games)
+UNO_COLORS = ["Y", "R", "G", "B"]                 # الترتيب: أصفر، أحمر، أخضر، أزرق
+UNO_COL_AR = {"Y": "أصفر", "R": "أحمر", "G": "أخضر", "B": "أزرق", "W": ""}
+UNO_VAL_AR = {"S": "منع", "V": "عكس", "D2": "اسحب ٢", "W": "جوكر", "W4": "جوكر اسحب ٤"}
+UNO_ORDER = {v: i for i, v in enumerate([str(n) for n in range(10)] + ["S", "V", "D2", "W", "W4"])}
+UNO_TARGETS = (200, 300, 500)
+UNO_CALL_SECONDS = 3.0
+
+
+def uno_name(c, chosen=None):
+    col, val = c
+    if col == "W":
+        return UNO_VAL_AR[val] + (f" ({UNO_COL_AR[chosen]})" if chosen else "")
+    return f"{UNO_VAL_AR.get(val, val)} {UNO_COL_AR[col]}"
+
+
+def uno_points(c):
+    col, val = c
+    if col == "W":
+        return 50
+    return 20 if val in ("S", "V", "D2") else int(val)
+
+
+class UnoGame(BaseGame):
+    game = "uno"
+
+    def __init__(self, players, target=500, emit=None, timed=True, seed=None):
+        super().__init__(players, emit, timed, seed)
+        self.target = int(target) if int(target) in UNO_TARGETS else 500
+        for p in self.players:
+            p["score"] = 0
+            p["hand"] = []
+        self.dir = 1
+        self.dealer = self.rng.randrange(len(self.players))
+        self.say(f"بدت أونو! أول واحد يوصل {self.target} نقطة يفوز.", sfx=["shuffle"])
+        self.new_round()
+
+    # ---------------------------------------------------------------- أدوات
+    def sort_hand(self, p):
+        p["hand"].sort(key=lambda c: (UNO_COLORS.index(c[0]) if c[0] in UNO_COLORS else 9, UNO_ORDER[c[1]]))
+
+    def new_deck(self):
+        d = []
+        for col in UNO_COLORS:
+            d.append((col, "0"))
+            for v in [str(n) for n in range(1, 10)] + ["S", "V", "D2"]:
+                d += [(col, v), (col, v)]
+        d += [("W", "W")] * 4 + [("W", "W4")] * 4
+        self.rng.shuffle(d)
+        return d
+
+    def draw_cards(self, p, n):
+        got = []
+        for _ in range(n):
+            if not self.deck:
+                top = self.discard.pop()
+                self.deck = self.discard
+                self.discard = [top]
+                self.rng.shuffle(self.deck)
+                if not self.deck:
+                    break
+            got.append(self.deck.pop())
+        p["hand"] += got
+        self.sort_hand(p)
+        if got and not p["bot"]:
+            self.emit(p["name"], {"t": "ev", "text": "سحبت: " + "، ".join(uno_name(c) for c in got) + ".", "sfx": []})
+        return got
+
+    def top(self):
+        return self.discard[-1]
+
+    def playable(self, c):
+        col, val = c
+        tcol, tval = self.top()
+        if col == "W":
+            return True
+        return col == self.color or val == tval and tcol != "W"
+
+    def nxt(self, k=1):
+        return (self.turn + self.dir * k) % len(self.players)
+
+    # ---------------------------------------------------------------- الجولة
+    def new_round(self):
+        self.deck = self.new_deck()
+        self.discard = []
+        self.dir = 1
+        self.uno_pending = None      # (اسم، وقت) لاعب عنده ورقة وحدة وما قال أونو
+        self.uno_said = set()
+        self.drawn = None            # الورقة اللي سحبتها هالدور
+        self.challenge = None        # {"from", "victim", "prev_color"}
+        self.phase = "turn"
+        for p in self.players:
+            p["hand"] = [self.deck.pop() for _ in range(7)]
+            self.sort_hand(p)
+        while True:
+            c = self.deck.pop()
+            if c[0] != "W" and c[1] not in ("S", "V", "D2"):
+                break
+            self.deck.insert(0, c)
+        self.discard.append(c)
+        self.color = c[0]
+        self.dealer = (self.dealer + 1) % len(self.players)
+        self.turn = (self.dealer + 1) % len(self.players)
+        self.say(f"توزيعة جديدة، كل واحد ٧ أوراق. أول ورقة على الطاولة: {uno_name(c)}.", sfx=["deal"])
+        for p in self.players:
+            if not p["bot"]:
+                self.emit(p["name"], {"t": "ev", "text": "أوراقك: " + self.hand_text(p), "sfx": []})
+        self.begin_turn()
+
+    def hand_text(self, p):
+        return "، ".join(uno_name(c) for c in p["hand"])
+
+    def state(self, viewer=None):
+        return {"game": "uno", "phase": self.phase, "target": self.target, "dir": self.dir,
+                "turn": self.players[self.turn]["name"] if self.phase in ("turn", "challenge") else None,
+                "winner": self.winner, "top": self.top(), "color": self.color, "deck": len(self.deck),
+                "players": [{"name": p["name"], "bot": p["bot"], "fem": p["fem"], "alive": True, "score": p["score"],
+                             "cards": len(p["hand"]),
+                             "hand": p["hand"] if (viewer is None or viewer == p["name"]) else []}
+                            for p in self.players]}
+
+    def push_state(self):
+        for p in self.players:
+            self.emit(p["name"], {"t": "state", "state": self.state(p["name"])})
+
+    def options(self, p):
+        if self.phase == "challenge" and self.challenge and self.challenge["victim"] == p["name"]:
+            return [{"id": "challenge", "label": f"تحدّى {self.challenge['from']}: يمكن عنده لون يناسب"},
+                    {"id": "accept", "label": "اسحب ٤ أوراق بدون تحدي"}]
+        opts = []
+        if self.drawn is not None:
+            c = p["hand"][self.drawn]
+            if c[0] == "W":
+                for col in UNO_COLORS:
+                    opts.append({"id": f"play:{self.drawn}:{col}", "label": f"العبها واختار {UNO_COL_AR[col]}"})
+            else:
+                opts.append({"id": f"play:{self.drawn}", "label": f"العب {uno_name(c)} اللي سحبتها"})
+            opts.append({"id": "keep", "label": "خلّها عندك وخلّص دورك"})
+            return opts
+        for i, c in enumerate(p["hand"]):
+            name = uno_name(c)
+            if not self.playable(c):
+                continue
+            if c[0] == "W":
+                for col in UNO_COLORS:
+                    opts.append({"id": f"play:{i}:{col}", "label": f"اختار {UNO_COL_AR[col]}", "group": name, "card": i})
+            else:
+                opts.append({"id": f"play:{i}", "label": name, "group": name, "card": i})
+        # ورقتين نفس الشي: وحدة تكفي
+        seen, uniq = set(), []
+        for o in opts:
+            key = (o["group"], o["label"])
+            if key in seen:
+                continue
+            seen.add(key)
+            uniq.append(o)
+        uniq.append({"id": "draw", "label": "اسحب ورقة", "group": "اسحب ورقة", "card": -1})
+        return uniq
+
+    def title(self, p):
+        if self.phase == "challenge":
+            return f"{self.challenge['from']} لعب عليك جوكر اسحب ٤! تبي تتحداه؟"
+        if self.drawn is not None:
+            return f"سحبت {uno_name(p['hand'][self.drawn])}، وتنلعب."
+        col = f"، واللون المطلوب {UNO_COL_AR[self.color]}" if self.top()[0] == "W" else ""
+        return f"دورك. على الطاولة {uno_name(self.top())}{col}. عندك {len(p['hand'])} أوراق"
+
+    def begin_turn(self):
+        if self.phase == "over":
+            return
+        p = self.players[self.turn]
+        self.drawn = None
+        # فرصة مسك اللي نسى أونو: لين يخلص دور اللي بعده
+        if self.uno_pending:
+            name, t0, left = self.uno_pending
+            self.uno_pending = (name, t0, left - 1) if left > 1 else None
+        self.emit(None, {"t": "turn_of", "name": p["name"]})
+        self.ask(p, self.title(p), self.options(p))
+
+    def advance(self, skip=0):
+        self.turn = self.nxt(1 + skip)
+        self.next_time = time.time() + PACE
+        self.begin_turn()
+
+    def act(self, name, action):
+        p = self.player(name)
+        if not p:
+            return "مو لاعب."
+        if action == "uno":
+            return self.call_uno(p)
+        cur = self.players[self.turn]
+        if self.phase == "over" or cur["name"] != name:
+            return "مو دورك."
+        if action not in {o["id"] for o in self.options(p)}:
+            return "هالورقة ما تنلعب الحين."
+        self.do(p, action)
+        return None
+
+    def call_uno(self, p):
+        """زر يو: تقول أونو، أو تمسك واحد نسى يقولها."""
+        if len(p["hand"]) == 1 and p["name"] not in self.uno_said:
+            self.uno_said.add(p["name"])
+            if self.uno_pending and self.uno_pending[0] == p["name"]:
+                self.uno_pending = None
+            self.say(f"{p['name']}: أونو!", sfx=["uno"])
+            return None
+        if self.uno_pending and self.uno_pending[0] != p["name"]:
+            victim = self.player(self.uno_pending[0])
+            self.uno_pending = None
+            self.say(f"{p['name']} {g(p, 'مسك', 'مسكت')} {victim['name']} ما قال أونو! "
+                     f"{g(victim, 'يسحب', 'تسحب')} ٣ أوراق.", sfx=["catch"])
+            self.draw_cards(victim, 3)
+            self.push_state()
+            return None
+        return "ما فيه أحد تمسكه."
+
+    def do(self, p, action):
+        parts = action.split(":")
+        if action == "challenge" or action == "accept":
+            ch = self.challenge
+            self.challenge = None
+            self.phase = "turn"
+            src = self.player(ch["from"])
+            if action == "accept":
+                self.say(f"{p['name']} {g(p, 'سحب', 'سحبت')} ٤ أوراق.", sfx=["draw"])
+                self.draw_cards(p, 4)
+                return self.advance()
+            guilty = any(c[0] == ch["prev_color"] for c in src["hand"])
+            if guilty:
+                self.say(f"{p['name']} {g(p, 'تحدى', 'تحدت')} وطلع صح! {src['name']} كان عنده {UNO_COL_AR[ch['prev_color']]}، "
+                         f"{g(src, 'يسحب', 'تسحب')} هو ٤.", sfx=["challenge", "catch"])
+                self.draw_cards(src, 4)
+                self.begin_turn()            # الضحية تلعب دورها عادي
+            else:
+                self.say(f"{p['name']} {g(p, 'تحدى', 'تحدت')} وطلع غلط! {g(p, 'يسحب', 'تسحب')} ٦ ويضيع دوره.",
+                         sfx=["challenge", "buzz"])
+                self.draw_cards(p, 6)
+                self.advance()
+            return
+        if action == "draw":
+            got = self.draw_cards(p, 1)
+            self.say(f"{p['name']} {g(p, 'سحب', 'سحبت')} ورقة.", sfx=["draw"])
+            if got and self.playable(got[0]):
+                self.drawn = p["hand"].index(got[0])
+                self.ask(p, self.title(p), self.options(p), again=True)
+            else:
+                self.push_state()
+                self.advance()
+            return
+        if action == "keep":
+            self.say(f"{p['name']} {g(p, 'خلّى', 'خلّت')} الورقة عنده." if not p.get("fem") else f"{p['name']} خلّت الورقة عندها.")
+            return self.advance()
+        i = int(parts[1])
+        c = p["hand"].pop(i)
+        prev_color = self.color
+        self.discard.append(c)
+        self.color = parts[2] if c[0] == "W" else c[0]
+        self.drawn = None
+        sfx = {"S": ["skip"], "V": ["reverse"], "D2": ["draw2"], "W": ["wild"], "W4": ["wild4"]}.get(c[1], ["card"])
+        extra = f" واختار {UNO_COL_AR[self.color]}" if c[0] == "W" else ""
+        self.say(f"{p['name']} {g(p, 'لعب', 'لعبت')} {uno_name(c)}{extra}.", sfx=sfx)
+        # أونو
+        if len(p["hand"]) == 1:
+            if p["bot"]:
+                if self.rng.random() < {"easy": 0.75, "medium": 0.92, "hard": 1.0}.get(p["bot"], 1):
+                    self.uno_said.add(p["name"])
+                    self.say(f"{p['name']}: أونو!", sfx=["uno"])
+                else:
+                    self.uno_pending = (p["name"], time.time(), 2)
+            elif p["name"] not in self.uno_said:
+                self.uno_pending = (p["name"], time.time(), 2)
+        else:
+            self.uno_said.discard(p["name"])
+            if self.uno_pending and self.uno_pending[0] == p["name"]:
+                self.uno_pending = None
+        if not p["hand"]:
+            return self.end_round(p)
+        n = len(self.players)
+        if c[1] == "S":
+            nx = self.players[self.nxt()]
+            self.say(f"{nx['name']} {g(nx, 'انمنع', 'انمنعت')} من دوره." if not nx.get("fem") else f"{nx['name']} انمنعت من دورها.")
+            return self.advance(skip=1)
+        if c[1] == "V":
+            self.dir *= -1
+            if n == 2:
+                return self.advance(skip=1)
+            self.say("انعكس اتجاه اللعب.")
+            return self.advance()
+        if c[1] == "D2":
+            nx = self.players[self.nxt()]
+            self.say(f"{nx['name']} {g(nx, 'يسحب', 'تسحب')} ورقتين و{g(nx, 'يضيع دوره', 'يضيع دورها')}.")
+            self.draw_cards(nx, 2)
+            return self.advance(skip=1)
+        if c[1] == "W4":
+            vic = self.players[self.nxt()]
+            self.turn = self.nxt()
+            self.phase = "challenge"
+            self.challenge = {"from": p["name"], "victim": vic["name"], "prev_color": prev_color}
+            self.emit(None, {"t": "turn_of", "name": vic["name"]})
+            self.ask(vic, self.title(vic), self.options(vic))
+            return
+        self.advance()
+
+    def end_round(self, p):
+        pts = sum(uno_points(c) for o in self.players for c in o["hand"])
+        p["score"] += pts
+        self.say(f"{p['name']} {g(p, 'خلّص', 'خلّصت')} أوراقه!" if not p.get("fem") else f"{p['name']} خلّصت أوراقها!",
+                 sfx=["round_win"])
+        self.say(f"{g(p, 'أخذ', 'أخذت')} {pts} نقطة من أوراق الباقين. " + "، ".join(
+            f"{o['name']} {o['score']}" for o in sorted(self.players, key=lambda x: -x["score"])) + ".")
+        if p["score"] >= self.target:
+            return self.finish_game([p["name"]], f"{p['name']} {g(p, 'وصل', 'وصلت')} {p['score']} نقطة! "
+                                    f"{p['name']} {g(p, 'هو الفائز', 'هي الفائزة')}!")
+        self.phase = "between"
+        self.push_state()
+        self.next_time = time.time() + 6
+        self.say("الجولة الجاية بعد ٦ ثواني.")
+
+    # ---------------------------------------------------------------- البوت
+    def bot_choice(self, p):
+        opts = [o["id"] for o in self.options(p)]
+        if "challenge" in opts:
+            return "challenge" if (p["bot"] == "hard" and self.rng.random() < 0.4) or self.rng.random() < 0.15 else "accept"
+        if self.drawn is not None:
+            plays = [o for o in opts if o.startswith("play")]
+            return self.best_color(p, plays) if len(plays) > 1 else plays[0]
+        plays = [o for o in opts if o.startswith("play")]
+        if not plays:
+            return "draw"
+        lvl = p["bot"]
+        nx = self.players[self.nxt()]
+
+        def value(o):
+            c = p["hand"][int(o.split(":")[1])]
+            v = 0
+            if c[0] == "W":
+                v -= 30 if lvl != "easy" else 0          # يخلي الجوكر للآخر
+            if c[1] in ("S", "D2", "V") and len(nx["hand"]) <= 3:
+                v += 25                                    # يهاجم اللي قرب يخلص
+            if c[1] == "W4" and len(nx["hand"]) <= 2:
+                v += 60
+            v += uno_points(c) * 0.3                       # يتخلص من الأوراق الغالية
+            # يكمل على لون عنده منه كثير
+            v += sum(1 for x in p["hand"] if x[0] == c[0]) * 2
+            return v
+        if lvl == "easy":
+            choice = self.rng.choice(plays)
+        else:
+            choice = max(plays, key=value)
+        if p["hand"][int(choice.split(":")[1])][0] == "W":
+            same = [o for o in plays if o.split(":")[1] == choice.split(":")[1]]
+            return self.best_color(p, same)
+        return choice
+
+    def best_color(self, p, opts):
+        cnt = Counter(c[0] for c in p["hand"] if c[0] != "W")
+        if not any(o.count(":") == 2 for o in opts):
+            return opts[0]
+        return max(opts, key=lambda o: cnt.get(o.split(":")[2], 0) if o.count(":") == 2 else -1)
+
+    def tick(self, now=None):
+        now = now or time.time()
+        if self.phase == "over":
+            return
+        # بوت يمسك اللي نسى أونو
+        if self.uno_pending and now - self.uno_pending[1] > UNO_CALL_SECONDS:
+            catchers = [o for o in self.players if o["bot"] and o["name"] != self.uno_pending[0]]
+            if catchers and self.rng.random() < 0.02:
+                self.call_uno(self.rng.choice(catchers))
+        if now < self.next_time:
+            return
+        if self.phase == "between":
+            return self.new_round()
+        p = self.players[self.turn]
+        if p["bot"]:
+            self.next_time = now + PACE
+            self.do(p, self.bot_choice(p))
+        elif self.deadline and now >= self.deadline:
+            self.say(f"خلص وقت {p['name']}.")
+            if self.phase == "challenge":
+                self.do(p, "accept")
+            elif self.drawn is not None:
+                self.do(p, "keep")
+            else:
+                self.do(p, "draw")
+
+
+# ============================================================================ دومينو (مثل QuentinC)
+DOM_LIMITS = (50, 100, 150)
+
+
+def dom_name(t):
+    a, b = t
+    if a == b:
+        return f"دبل {a}" if a else "دبل صفر"
+    return f"{a} و {b}"
+
+
+class DominoGame(BaseGame):
+    game = "domino"
+
+    def __init__(self, players, limit=100, teams=False, emit=None, timed=True, seed=None):
+        super().__init__(players, emit, timed, seed)
+        n = len(self.players)
+        if not 2 <= n <= 4:
+            raise ValueError("الدومينو من ٢ لين ٤ لاعبين.")
+        self.limit = int(limit) if int(limit) in DOM_LIMITS else 100
+        self.teams = bool(teams) and n == 4
+        for i, p in enumerate(self.players):
+            p["score"] = 0
+            p["out"] = False
+            p["team"] = i % 2 if self.teams else i
+            p["hand"] = []
+        self.first_round = True
+        self.say(f"بدت الدومينو! اللي يوصل {self.limit} نقطة يطلع، وآخر واحد يبقى يفوز."
+                 + (" فريقين: الأول والثالث ضد الثاني والرابع." if self.teams else ""), sfx=["dshuffle"])
+        self.new_round()
+
+    def active(self):
+        return [p for p in self.players if not p["out"]]
+
+    def hand_text(self, p):
+        return "، ".join(dom_name(t) for t in p["hand"]) or "ما عندك قطع"
+
+    def sort_hand(self, p):
+        p["hand"].sort(key=lambda t: (t[0] + t[1], t))
+
+    def new_round(self):
+        tiles = [(a, b) for a in range(7) for b in range(a, 7)]
+        self.rng.shuffle(tiles)
+        act = self.active()
+        for p in self.players:
+            p["hand"] = []
+        for p in act:
+            p["hand"] = [tiles.pop() for _ in range(7)]
+            self.sort_hand(p)
+        self.boneyard = tiles
+        self.chain = []            # القطع بالترتيب من اليسار لليمين، كل وحدة (يسار، يمين)
+        self.passes = 0
+        self.phase = "turn"
+        self.say(f"توزيعة جديدة، كل واحد ٧ قطع، وباقي في الكومة {len(self.boneyard)}.", sfx=["dshuffle"])
+        # يبدأ اللي عنده أكبر دبل
+        best = None
+        for p in act:
+            for t in p["hand"]:
+                if t[0] == t[1] and (best is None or t[0] > best[1][0]):
+                    best = (p, t)
+        if best is None:      # ما أحد عنده دبل: أثقل قطعة
+            best = max(((p, t) for p in act for t in p["hand"]), key=lambda x: x[1][0] + x[1][1])
+        self.opener = best
+        self.turn = self.players.index(best[0])
+        for p in act:
+            if not p["bot"]:
+                self.emit(p["name"], {"t": "ev", "text": "قطعك: " + self.hand_text(p), "sfx": []})
+        self.begin_turn()
+
+    def ends(self):
+        if not self.chain:
+            return None
+        return self.chain[0][0], self.chain[-1][1]
+
+    def fits(self, t):
+        """وين تركب القطعة: قائمة من 'L' و 'R'."""
+        if not self.chain:
+            return ["C"]
+        l, r = self.ends()
+        out = []
+        if l in t:
+            out.append("L")
+        if r in t:
+            out.append("R")
+        if out == ["L", "R"] and l == r:
+            out = ["R"]
+        return out
+
+    def state(self, viewer=None):
+        return {"game": "domino", "phase": self.phase, "limit": self.limit, "teams": self.teams,
+                "turn": self.players[self.turn]["name"] if self.phase == "turn" else None,
+                "winner": self.winner, "chain": self.chain, "boneyard": len(self.boneyard),
+                "players": [{"name": p["name"], "bot": p["bot"], "fem": p["fem"], "alive": not p["out"],
+                             "score": p["score"], "out": p["out"], "cards": len(p["hand"]),
+                             "hand": p["hand"] if (viewer is None or viewer == p["name"]) else []}
+                            for p in self.players]}
+
+    def push_state(self):
+        for p in self.players:
+            self.emit(p["name"], {"t": "state", "state": self.state(p["name"])})
+
+    def options(self, p):
+        opts = []
+        if not self.chain and self.opener and self.opener[0] is p:
+            t = self.opener[1]
+            return [{"id": f"play:{p['hand'].index(t)}:C", "label": f"ابدأ بـ {dom_name(t)}"}]
+        for i, t in enumerate(p["hand"]):
+            for side in self.fits(t):
+                where = {"L": "على اليسار", "R": "على اليمين", "C": "بالنص"}[side]
+                opts.append({"id": f"play:{i}:{side}", "label": where, "group": dom_name(t), "card": i})
+        if not opts:
+            if self.boneyard:
+                opts.append({"id": "draw", "label": f"ما عندك قطعة تركب. اسحب من الكومة، باقي {len(self.boneyard)}"})
+            else:
+                opts.append({"id": "pass", "label": "ما عندك قطعة تركب والكومة فاضية. باص"})
+        return opts
+
+    def title(self, p):
+        if not self.chain:
+            return "دورك. أنت تبدأ"
+        l, r = self.ends()
+        return f"دورك. الطرفين: يسار {l}، يمين {r}. عندك {len(p['hand'])} قطع"
+
+    def begin_turn(self):
+        if self.phase != "turn":
+            return
+        p = self.players[self.turn]
+        if p["out"]:
+            return self.advance()
+        self.emit(None, {"t": "turn_of", "name": p["name"]})
+        self.ask(p, self.title(p), self.options(p))
+
+    def advance(self):
+        n = len(self.players)
+        for k in range(1, n + 1):
+            q = self.players[(self.turn + k) % n]
+            if not q["out"]:
+                self.turn = (self.turn + k) % n
+                break
+        self.next_time = time.time() + PACE
+        self.begin_turn()
+
+    def act(self, name, action):
+        p = self.current()
+        if not p or p["name"] != name:
+            return "مو دورك."
+        if action not in {o["id"] for o in self.options(p)}:
+            return "هالقطعة ما تركب هني."
+        self.do(p, action)
+        return None
+
+    def place(self, t, side):
+        a, b = t
+        if side == "C":
+            self.chain = [(a, b)]
+        elif side == "L":
+            l = self.chain[0][0]
+            self.chain.insert(0, (a, b) if b == l else (b, a))
+        else:
+            r = self.chain[-1][1]
+            self.chain.append((a, b) if a == r else (b, a))
+
+    def do(self, p, action):
+        if action == "draw":
+            t = self.boneyard.pop()
+            p["hand"].append(t)
+            self.sort_hand(p)
+            self.say(f"{p['name']} {g(p, 'سحب', 'سحبت')} من الكومة.", sfx=["ddraw"])
+            if not p["bot"]:
+                self.emit(p["name"], {"t": "ev", "text": f"سحبت {dom_name(t)}.", "sfx": []})
+            if self.fits(t):
+                self.ask(p, f"سحبت {dom_name(t)}، وتركب!", self.options(p), again=True)
+                return
+            self.push_state()
+            return self.advance()
+        if action == "pass":
+            self.passes += 1
+            self.say(f"{p['name']} {g(p, 'باص', 'باصت')}، ما عنده شي يركب." if not p.get("fem")
+                     else f"{p['name']} باصت، ما عندها شي يركب.", sfx=["knock"])
+            if self.passes >= len(self.active()):
+                return self.end_round(None)
+            self.push_state()
+            return self.advance()
+        _, i, side = action.split(":")
+        t = p["hand"].pop(int(i))
+        self.place(t, side)
+        self.passes = 0
+        self.opener = None
+        where = {"L": " على اليسار", "R": " على اليمين", "C": ""}[side]
+        dbl = t[0] == t[1]
+        self.say(f"{p['name']} {g(p, 'حط', 'حطت')} {dom_name(t)}{where}. الطرفين: {self.ends()[0]} و {self.ends()[1]}.",
+                 sfx=["dplace_double" if dbl else "dplace"])
+        if not p["hand"]:
+            return self.end_round(p)
+        self.push_state()
+        self.advance()
+
+    def pips(self, p):
+        if len(p["hand"]) == 1 and p["hand"][0] == (0, 0):
+            return 10
+        return sum(a + b for a, b in p["hand"])
+
+    def end_round(self, winner):
+        act = self.active()
+        if winner:
+            self.say(f"{winner['name']} {g(winner, 'خلّص', 'خلّصت')} قطعه!" if not winner.get("fem")
+                     else f"{winner['name']} خلّصت قطعها!", sfx=["round_win"])
+        else:
+            self.say("الدومينو انقفل! ما أحد يقدر يلعب.", sfx=["blocked"])
+        parts = []
+        if self.teams and winner:
+            wt = winner["team"]
+            for p in act:
+                if p["team"] != wt:
+                    p["score"] += self.pips(p)
+        else:
+            for p in act:
+                if p is not winner:
+                    p["score"] += self.pips(p)
+        for p in act:
+            parts.append(f"{p['name']} {p['score']}")
+        self.say("النقاط: " + "، ".join(parts) + ". الأقل أحسن.")
+        for p in act:
+            if p["score"] >= self.limit and not p["out"]:
+                p["out"] = True
+                self.say(f"{p['name']} {g(p, 'وصل', 'وصلت')} {self.limit} و{g(p, 'طلع', 'طلعت')} من اللعبة.", sfx=["out_game"])
+        left = self.active()
+        if self.teams:
+            teams_left = {p["team"] for p in left}
+            if len(teams_left) <= 1:
+                names = [p["name"] for p in self.players if p["team"] in teams_left]
+                return self.finish_game(names, f"{' و'.join(names)} فازوا!")
+        elif len(left) <= 1:
+            names = [p["name"] for p in left] or [min(self.players, key=lambda x: x["score"])["name"]]
+            w = self.player(names[0])
+            return self.finish_game(names, f"{w['name']} {g(w, 'هو الفائز', 'هي الفائزة')}!")
+        self.phase = "between"
+        self.push_state()
+        self.next_time = time.time() + 6
+        self.say("الجولة الجاية بعد ٦ ثواني.")
+
+    def bot_choice(self, p):
+        opts = [o["id"] for o in self.options(p)]
+        if len(opts) == 1:
+            return opts[0]
+        if p["bot"] == "easy":
+            return self.rng.choice(opts)
+
+        def value(o):
+            _, i, side = o.split(":")
+            t = p["hand"][int(i)]
+            v = t[0] + t[1] + (4 if t[0] == t[1] else 0)       # يتخلص من الثقيل والدبل
+            # يخلي الطرف الجديد رقم عنده منه كثير
+            ends = self.ends() or (None, None)
+            new_end = (t[1] if (t[0] == (ends[0] if side == "L" else ends[1])) else t[0]) if side != "C" else t[0]
+            v += 2 * sum(1 for x in p["hand"] if x != t and new_end in x)
+            return v
+        return max(opts, key=value)
+
+    def tick(self, now=None):
+        now = now or time.time()
+        if self.phase == "over" or now < self.next_time:
+            return
+        if self.phase == "between":
+            self.first_round = False
+            return self.new_round()
+        p = self.current()
+        if not p:
+            return
+        if p["bot"]:
+            self.next_time = now + PACE
+            self.do(p, self.bot_choice(p))
+        elif self.deadline and now >= self.deadline:
+            self.say(f"خلص وقت {p['name']}.")
+            self.do(p, self.bot_choice(dict(p, bot="medium")))

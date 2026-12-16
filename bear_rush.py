@@ -30,6 +30,11 @@ import pygame
 
 import server as rules
 try:
+    import arena
+except Exception as _ex:
+    arena = None
+    print("(ساحة القتال ما اشتغلت:", _ex, ")")
+try:
     import bear_view          # الشكل البصري (اختياري)
 except Exception as _ex:
     bear_view = None
@@ -705,7 +710,25 @@ HELP_MAIN = ("ألعاب الطاولة: اندفاع الدب، وفاركل، 
              "داخل أي لعبة، اضغط إف وَن تسمع قوانينها. الأسهم تتنقل، وإنتر يختار، وإسكيب يرجع، "
              "إم يسكت المايك، وبيج أب وبيج داون صوت المؤثرات.")
 
-GAME_AR = {"bear": "اندفاع الدب", "farkle": "فاركل", "jackaroo": "جاكارو"}
+GAME_AR = {"bear": "اندفاع الدب", "farkle": "فاركل", "jackaroo": "جاكارو", "uno": "أونو", "domino": "دومينو"}
+
+HELP_UNO = ("أونو. كل واحد معه ٧ أوراق، وأول واحد يخلص أوراقه ياخذ نقاط اللي باقي عند الكل. "
+            "تلعب ورقة نفس اللون أو نفس الرقم أو الرمز، أو جوكر. أوراقك مرتبة: الأصفر، بعده الأحمر، بعده الأخضر، بعده الأزرق، وآخر شي الجواكر. "
+            "المنع يضيع دور اللي بعدك، والعكس يقلب الاتجاه، واسحب ٢ يخلي اللي بعدك يسحب ورقتين ويضيع دوره. "
+            "الجوكر تختار فيه اللون، وجوكر اسحب ٤ تلعبه بس إذا ما عندك من اللون اللي على الطاولة، واللي بعدك يقدر يتحداك. "
+            "إذا تحداك وعندك اللون، تسحب أنت ٤. وإذا ما عندك، هو يسحب ٦. "
+            "إذا ما عندك ورقة، اسحب وحدة، وإذا تنلعب تقدر تلعبها على طول. "
+            "لما يبقى معك ورقة وحدة، اضغط يو خلال ٣ ثواني وتقول أونو، وإلا يقدرون يمسكونك وتسحب ٣. "
+            "وإذا أحد نسى يقولها، اضغط يو تمسكه. النقاط: الأرقام على رقمها، المنع والعكس واسحب ٢ عشرين، والجواكر خمسين. "
+            "الأزرار: سي الورقة اللي على الطاولة، آي أوراقك، المسافة أو إس النقاط، تي دور مين، يو أونو.")
+
+HELP_DOMINO = ("دومينو. القطع من صفر لين ستة، وكل واحد معه ٧ قطع. يبدأ اللي عنده أكبر دبل. "
+               "في دورك تركّب قطعة رقمها يطابق واحد من طرفين السلسلة، يمين أو يسار. "
+               "إذا ما عندك شي يركب، تسحب من الكومة، وإذا القطعة تركب تقدر تلعبها على طول. وإذا الكومة فاضية، باص. "
+               "الجولة تخلص لما أحد يخلص قطعه، أو لما تنقفل وما أحد يقدر يلعب. "
+               "كل واحد ينحسب عليه مجموع النقاط اللي باقية في قطعه، والدبل صفر لو هو آخر قطعة ينحسب عشر. الأقل أحسن. "
+               "اللي يوصل للحد يطلع من اللعبة، وآخر واحد يبقى يفوز. "
+               "الأزرار: سي طرفين السلسلة، في السلسلة كاملة، آي قطعك، المسافة أو إس النقاط، إي معلومات اللعبة، تي دور مين.")
 LV_AR = {"easy": "سهل", "medium": "متوسط", "hard": "صعب"}
 
 HELP = ("اندفاع الدب. الهدف توصل خط النهاية قبل الكل، وقبل ما ياكلك الدب. "
@@ -723,9 +746,10 @@ class App:
     def __init__(self):
         pygame.mixer.pre_init(44100, -16, 2, 1024)
         pygame.init()
-        pygame.mixer.set_num_channels(32)
+        pygame.mixer.set_num_channels(64)
         self.screen = pygame.display.set_mode((bear_view.W, bear_view.H) if bear_view else (640, 240))
         self.view = None
+        self.scene = None
         if bear_view:
             try:
                 self.view = bear_view.View(self.screen)
@@ -841,11 +865,55 @@ class App:
             ("اندفاع الدب", lambda: self.offline_setup("bear")),
             ("فاركل", lambda: self.offline_setup("farkle")),
             ("جاكارو", lambda: self.offline_setup("jackaroo")),
+            ("أونو", lambda: self.offline_setup("uno")),
+            ("دومينو", lambda: self.offline_setup("domino")),
+            ("ساحة القتال والملاكمة", self.fight_setup),
             ("رجوع", self.close_menu)])
+
+    def fight_setup(self):
+        if not arena:
+            return self.say("ساحة القتال ما اشتغلت في جهازك.", interrupt=True)
+        cfg = {"mode": "arena", "bots": 3, "level": "medium"}
+
+        def items():
+            its = [(f"الوضع: {'ملاكمة، واحد ضد واحد' if cfg['mode'] == 'boxing' else 'ساحة، آخر واحد يبقى'}. إنتر يغيره", cyc_mode)]
+            if cfg["mode"] == "arena":
+                its.append((f"عدد الأعداء: {cfg['bots']}. إنتر يغيره", cyc_bots))
+            its += [(f"صعوبة البوتات: {LV_AR[cfg['level']]}. إنتر يغيرها", cyc_level),
+                    ("ابدأ", start), ("رجوع", self.close_menu)]
+            return its
+
+        def refresh():
+            m = self.menus[-1]
+            m["items"] = items()
+            m["i"] = min(m["i"], len(m["items"]) - 1)
+            self.say(m["items"][m["i"]][0], interrupt=True)
+
+        def cyc_mode():
+            cfg["mode"] = "boxing" if cfg["mode"] == "arena" else "arena"
+            refresh()
+
+        def cyc_bots():
+            cfg["bots"] = cfg["bots"] % 6 + 1
+            refresh()
+
+        def cyc_level():
+            order = ["easy", "medium", "hard"]
+            cfg["level"] = order[(order.index(cfg["level"]) + 1) % 3]
+            refresh()
+
+        def start():
+            self.reset_menus()
+            self.state = None
+            self.scene = arena.ArenaScene(self, cfg["mode"], 1 if cfg["mode"] == "boxing" else cfg["bots"],
+                                          cfg["level"])
+
+        self.open_menu("ساحة القتال", items())
 
     def offline_setup(self, game):
         cfg = {"game": game, "bots": 3 if game == "jackaroo" else 2, "level": "medium",
-               "finish": 300, "target": 1000, "mode": "regular", "teams": True}
+               "finish": 300, "target": 1000, "mode": "regular", "teams": True,
+               "uno_target": 500, "limit": 100, "dteams": False}
 
         def items():
             if game == "jackaroo":
@@ -857,6 +925,12 @@ class App:
                 its.append((f"خط النهاية: {cfg['finish']}. إنتر يغيره", cycle_finish))
             elif game == "farkle":
                 its.append((f"الهدف: {cfg['target']} نقطة. إنتر يغيره", cycle_target))
+            elif game == "uno":
+                its.append((f"الهدف: {cfg['uno_target']} نقطة. إنتر يغيره", cycle_uno))
+            elif game == "domino":
+                its.append((f"حد النقاط: {cfg['limit']}. إنتر يغيره", cycle_limit))
+                if cfg["bots"] == 3:
+                    its.append((f"اللعب: {'فريقين' if cfg['dteams'] else 'كل واحد لحاله'}. إنتر يغيره", cycle_dteams))
             else:
                 its.append((f"النوع: {'معقدة' if cfg['mode'] == 'complex' else 'عادية'}. إنتر يغيره", cycle_mode))
                 if cfg["bots"] == 3:
@@ -871,9 +945,27 @@ class App:
             m["i"] = min(i, len(m["items"]) - 1)
             self.say(m["items"][m["i"]][0], interrupt=True)
 
+        def cycle_uno():
+            tg = list(rules.games.UNO_TARGETS)
+            cfg["uno_target"] = tg[(tg.index(cfg["uno_target"]) + 1) % len(tg)]
+            refresh()
+
+        def cycle_limit():
+            tg = list(rules.games.DOM_LIMITS)
+            cfg["limit"] = tg[(tg.index(cfg["limit"]) + 1) % len(tg)]
+            refresh()
+
+        def cycle_dteams():
+            cfg["dteams"] = not cfg["dteams"]
+            refresh()
+
         def cycle_bots():
             if game == "jackaroo":
                 cfg["bots"] = 1 if cfg["bots"] == 3 else 3
+            elif game == "domino":
+                cfg["bots"] = cfg["bots"] % 3 + 1
+            elif game == "uno":
+                cfg["bots"] = cfg["bots"] % 7 + 1
             else:
                 cfg["bots"] = cfg["bots"] % 5 + 1
             refresh()
@@ -1012,14 +1104,18 @@ class App:
                  (f"مين في الطاولة: {who}", lambda: self.say(who, interrupt=True))]
         if host:
             opts = [150, 200, 300, 400, 500, 600, 800, 1000]
-            order = ["bear", "farkle", "jackaroo"]
+            order = ["bear", "farkle", "jackaroo", "uno", "domino"]
 
             def nxt():
                 v = opts[(opts.index(t["finish"]) + 1) % len(opts)] if t["finish"] in opts else 300
                 self.net.send({"t": "finish", "value": v})
 
             def nxt_game():
-                self.net.send({"t": "game", "value": order[(order.index(game) + 1) % 3]})
+                self.net.send({"t": "game", "value": order[(order.index(game) + 1) % len(order)]})
+
+            def cyc_opt(key, vals):
+                cur = o.get(key, vals[0])
+                self.net.send({"t": "opt", "key": key, "value": vals[(vals.index(cur) + 1) % len(vals)] if cur in vals else vals[0]})
 
             def nxt_target():
                 tg = list(rules.games.FARKLE_TARGETS)
@@ -1029,6 +1125,14 @@ class App:
                 game_opts.append((f"خط النهاية: {t['finish']}. إنتر يغيره", nxt))
             elif game == "farkle":
                 game_opts.append((f"الهدف: {o['target']} نقطة. إنتر يغيره", nxt_target))
+            elif game == "uno":
+                game_opts.append((f"الهدف: {o.get('uno_target', 500)} نقطة. إنتر يغيره",
+                                  lambda: cyc_opt("uno_target", list(rules.games.UNO_TARGETS))))
+            elif game == "domino":
+                game_opts.append((f"حد النقاط: {o.get('limit', 100)}. إنتر يغيره",
+                                  lambda: cyc_opt("limit", list(rules.games.DOM_LIMITS))))
+                game_opts.append((f"لو أربعة: {'فريقين' if o.get('dteams') else 'كل واحد لحاله'}. إنتر يغيره",
+                                  lambda: self.net.send({"t": "opt", "key": "dteams", "value": not o.get("dteams")})))
             else:
                 game_opts.append((f"النوع: {'معقدة' if o['mode'] == 'complex' else 'عادية'}. إنتر يغيره",
                                   lambda: self.net.send({"t": "opt", "key": "mode",
@@ -1297,7 +1401,10 @@ class App:
                 def sub(gname=gname, opts=opts):
                     self.open_menu(gname, [(o["label"], (lambda a=o["id"]: self.act(a))) for o in opts]
                                    + [("رجوع للأوراق", self.close_menu)])
-                items.append((f"{gname}، {len(opts)} حركات", sub))
+                if all(o["label"].startswith("اختار") for o in opts):
+                    items.append((f"{gname}، وتختار اللون", sub))
+                else:
+                    items.append((f"{gname}، {len(opts)} حركات", sub))
         self.open_menu(title, items)
 
     def on_event(self, msg):
@@ -1383,6 +1490,53 @@ class App:
             return self.say("ما فيه سباق الحين.", interrupt=True)
         self.say(f"عندك {me['stones']} حجر، و{me['poison']} سم، و{me['honey']} عسل.", interrupt=True)
 
+    # ---- أونو والدومينو
+    def card_game_key(self, k, game):
+        st = self.state
+        G = rules.games
+        me = self.my_player()
+        if k == pygame.K_u and game == "uno":
+            if self.mode == "offline" and self.local:
+                err = self.local.act(self.me, "uno")
+            else:
+                self.net.send({"t": "act", "action": "uno"})
+                err = None
+            if err:
+                self.say(err, interrupt=True)
+            return None
+        if k == pygame.K_c:
+            if game == "uno":
+                col = f"، واللون المطلوب {G.UNO_COL_AR[st['color']]}" if st["top"][0] == "W" else ""
+                return self.say(f"على الطاولة {G.uno_name(tuple(st['top']))}{col}.", interrupt=True)
+            if not st["chain"]:
+                return self.say("الطاولة فاضية.", interrupt=True)
+            return self.say(f"الطرفين: يسار {st['chain'][0][0]}، يمين {st['chain'][-1][1]}.", interrupt=True)
+        if k == pygame.K_v and game == "domino":
+            if not st["chain"]:
+                return self.say("الطاولة فاضية.", interrupt=True)
+            return self.say("السلسلة من اليسار: " + "، ".join(f"{a} {b}" for a, b in st["chain"]), interrupt=True)
+        if k in (pygame.K_i, pygame.K_h):
+            if not me or not me.get("hand"):
+                return self.say("ما عندك شي.", interrupt=True)
+            if game == "uno":
+                return self.say(f"عندك {len(me['hand'])}: " + "، ".join(G.uno_name(tuple(c)) for c in me["hand"]),
+                                interrupt=True)
+            return self.say(f"عندك {len(me['hand'])} قطع: " + "، ".join(G.dom_name(tuple(t)) for t in me["hand"]),
+                            interrupt=True)
+        if k in (pygame.K_SPACE, pygame.K_s):
+            what = "أوراق" if game == "uno" else "قطع"
+            parts = [f"{p['name']} {p['score']} نقطة" + ("، طالع" if p.get("out") else f" و{p['cards']} {what}")
+                     for p in st["players"]]
+            lim = st.get("target") or st.get("limit")
+            return self.say(("الهدف " if game == "uno" else "الحد ") + f"{lim}. " + "، ".join(parts), interrupt=True)
+        if k == pygame.K_e:
+            if game == "domino":
+                return self.say(f"في الكومة {st['boneyard']} قطع. " + ("فريقين." if st.get("teams") else ""),
+                                interrupt=True)
+            return self.say(f"في الكومة {st['deck']} ورقة. الاتجاه {'عادي' if st['dir'] == 1 else 'معكوس'}.",
+                            interrupt=True)
+        return False
+
     # ---- فاركل
     def info_dice(self):
         st = self.state
@@ -1467,6 +1621,10 @@ class App:
                 self.say(self.input["text"] or "فاضي", interrupt=True)
             return
         game = (self.state or {}).get("game", "bear")
+        if game in ("uno", "domino"):
+            r = self.card_game_key(k, game)
+            if r is not False:
+                return r
         if k == pygame.K_c:
             return {"bear": self.info_bear, "farkle": self.info_dice, "jackaroo": self.info_last}[game]()
         if k == pygame.K_SPACE:
@@ -1480,7 +1638,8 @@ class App:
         if k == pygame.K_r:
             return self.say(self.speech.last, interrupt=True)
         if k == pygame.K_F1:
-            return self.say({"bear": HELP, "farkle": HELP_FARKLE, "jackaroo": HELP_JACK}.get(
+            return self.say({"bear": HELP, "farkle": HELP_FARKLE, "jackaroo": HELP_JACK, "uno": HELP_UNO,
+                             "domino": HELP_DOMINO}.get(
                 game, HELP_MAIN) if self.state else HELP_MAIN, interrupt=True)
         if k == pygame.K_m:
             self.voice.mic_on = not self.voice.mic_on
@@ -1551,7 +1710,13 @@ class App:
                 if ev.type == pygame.QUIT:
                     self.running = False
                 elif ev.type == pygame.KEYDOWN:
-                    self.key(ev)
+                    if self.scene and not self.menus and self.input is None:
+                        self.scene.keydown(ev)
+                    else:
+                        self.key(ev)
+                elif ev.type == pygame.KEYUP:
+                    if self.scene:
+                        self.scene.keyup(ev)
                 elif ev.type == pygame.TEXTINPUT:
                     self.text(ev)
             if self.mode == "offline" and self.local:
@@ -1567,8 +1732,18 @@ class App:
                 if time.time() - self.last_ping > 25 and self.net.alive:
                     self.net.send({"t": "ping"})
                     self.last_ping = time.time()
-            dt = clock.tick(30) / 1000.0
-            if self.view:
+            dt = clock.tick(60 if self.scene else 30) / 1000.0
+            if self.scene:
+                try:
+                    self.scene.update(dt)
+                    self.scene.draw(self.screen, self.view)
+                except Exception as ex:
+                    import traceback
+                    traceback.print_exc()
+                    self.say("صار خطأ في اللعبة، رجعتك للقائمة.", interrupt=True)
+                    self.scene = None
+                    self.main_menu()
+            elif self.view:
                 try:
                     self.view.draw(self, dt)
                 except Exception as ex:      # الرسم ما يوقف اللعبة أبداً
