@@ -986,6 +986,8 @@ class App:
     def game_ambience(self, game):
         if game == "bear":
             self.sounds.ambience("forest", 0.45)
+        elif game == "farkle":
+            self.sounds.ambience(None)            # فاركل هادية، بدون جو
         else:
             self.sounds.ambience("room", 0.25)    # ألعاب الطاولة في غرفة دافية جنب المدفأة
 
