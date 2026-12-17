@@ -75,3 +75,8 @@ thermometer, scale, heartbeat, child cough, pill bottle, blister pack, receipt p
 oven, bread knife, crunchy bread, restaurant, ocean waves, seagulls, zoo, lion, elephant, monkey, goat,
 parrot, flamingos, kindergarten class, crayons, school bell.
 Photos: hospital corridor, medicines, bakery, restaurant, beach, giraffe, kindergarten, gas station, car wash, road.
+Weather, time and farm (Pixabay): rain on window, rain ambience, thunderstorm, thunder claps, morning birds,
+night crickets, cicadas, air conditioner, puddle splashes, rooster, chickens, goats, sheep, donkey, water stream,
+wind in palm trees, farm ambience, egg crack, camera shutter, footsteps, clapping.
+Photo: oasis with date palms (farm).
+Toys (Pixabay): xylophone, toy piano, bongos, toy drum, toy train whistle, toy car, dinosaur growl, tea cups, puzzle pieces, slime squish, wind, kick scooter, bicycle.

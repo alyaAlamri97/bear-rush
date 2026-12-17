@@ -890,6 +890,7 @@ class App:
         self.open_menu("العناية بالأطفال. مين تبين تهتمين فيه", [
             ("نور، البنت", lambda: start("nour")),
             ("فهد، الولد", lambda: start("fahd")),
+            ("الاثنين مع بعض: نور وفهد", lambda: start("both")),
             ("رجوع", self.close_menu)])
 
     def offline_setup(self, game):
