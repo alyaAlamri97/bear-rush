@@ -284,6 +284,7 @@ class View:
         self.particles = []
         self.dice = 0.0
         self.colors = {}
+        self.photo = self.load_photo()
         rnd = random.Random(7)
         self.far = [(i * 2.3 + rnd.random() * 2, rnd.uniform(0.7, 1.3)) for i in range(-30, 600)]
         self.near = [(i * 4.1 + rnd.random() * 3, rnd.uniform(0.8, 1.4)) for i in range(-30, 300)]
@@ -417,7 +418,56 @@ class View:
             self.cam[0] += (lo - self.cam[0]) * min(1, dt * 2)
             self.cam[1] += (hi - self.cam[1]) * min(1, dt * 2)
 
+    def load_photo(self):
+        """صورة المقدمة: صور حقيقية لكل لعبة، محفوظة داخل bear_sounds.zip."""
+        import io, sys, zipfile
+        here = os.path.dirname(sys.executable) if getattr(sys, "frozen", False) else os.path.dirname(os.path.abspath(__file__))
+        for d in (here, getattr(sys, "_MEIPASS", here)):
+            z = os.path.join(d, "bear_sounds.zip")
+            if os.path.exists(z):
+                try:
+                    with zipfile.ZipFile(z) as zf:
+                        return pygame.image.load(io.BytesIO(zf.read("images/title.jpg")), "title.jpg").convert()
+                except Exception:
+                    return None
+        return None
+
+    def draw_photo_title(self, s, t):
+        sw, sh = s.get_size()
+        # تكبير بطيء جداً يعطي حياة للصورة
+        k = round(1.0 + 0.025 * (0.5 + 0.5 * math.sin(t * 0.15)), 3)
+        if getattr(self, "_photo_k", None) != (k, sw, sh):
+            self._photo_k = (k, sw, sh)
+            self._photo_img = pygame.transform.smoothscale(self.photo, (int(sw * k), int(sh * k)))
+        img = self._photo_img
+        s.blit(img, (-(img.get_width() - sw) // 2, -(img.get_height() - sh) // 2))
+        # تعتيم خفيف في النص عشان العنوان يبان
+        band = pygame.Surface((sw, 150), pygame.SRCALPHA)
+        for yy in range(150):
+            a = int(170 * (1 - abs(yy - 75) / 75) ** 0.6)
+            band.fill((10, 8, 6, a), (0, yy, sw, 1))
+        s.blit(band, (0, sh // 2 - 95))
+        title = self.f_big.render(ar("ألعاب الطاولة"), True, (255, 228, 160))
+        shadow = self.f_big.render(ar("ألعاب الطاولة"), True, (0, 0, 0))
+        s.blit(shadow, shadow.get_rect(center=(sw / 2 + 3, sh / 2 - 37)))
+        s.blit(title, title.get_rect(center=(sw / 2, sh / 2 - 40)))
+        sub = self.f.render(ar("العب مع أصحابك أو مع البوتات"), True, (235, 230, 220))
+        s.blit(sub, sub.get_rect(center=(sw / 2, sh / 2 + 5)))
+        # اسم كل لعبة تحت صورتها، من اليمين لليسار
+        names = ["اندفاع الدب", "فاركل", "أونو", "دومينو", "جاكارو", "العناية بالأطفال"]
+        cw = sw / len(names)
+        for i, n in enumerate(names):
+            cx = sw - cw * (i + 0.5)
+            lab = self.f_small.render(ar(n), True, (255, 255, 255))
+            r = lab.get_rect(center=(cx, sh - 18))
+            bg = pygame.Surface((r.width + 16, r.height + 6), pygame.SRCALPHA)
+            bg.fill((0, 0, 0, 150))
+            s.blit(bg, (r.x - 8, r.y - 3))
+            s.blit(lab, r)
+
     def draw_scene(self, s, st, app, t, off):
+        if not st and self.photo:
+            return self.draw_photo_title(s, t)
         h = s.get_height()
         gy = GROUND_Y - HEADER
         s.blit(self.sky, (0, 0))

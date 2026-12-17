@@ -1,0 +1,53 @@
+Credits - Table Games (ألعاب الطاولة)
+=====================================
+
+BABY CARE GAME - baby voices (Freesound.org)
+- Fahd laughing: "Baby Boy Laughing" by ATCraiger (#395491), CC0
+- Fahd laughing: "human_baby_toddler_male_15_months_laugh.wav" by soundscalpel.com (#110392), CC BY 4.0
+- Fahd cooing: "happy one-year-old baby noises" by mrjotz (#683716), CC0
+- Fahd cooing: "baby_boy_toddler_kid_smile_smiling_joy_fun_happy_kids_infant.wav" by ondondvo (#460079), CC BY 4.0
+- Fahd sleeping: "Baby snoring snore sleeping breathing" by skymary (#372222), CC0
+- Nour cooing: "Baby Girl 1 year old - Coos, Gurgles, Drops Toys" by Sauron974 (#244237), CC0
+- Nour babbling: "baby daughter babbling" by clod111 (#803534), CC BY 4.0
+- Nour babbling: "baby talk 17 MO" by klankbeeld (#578241), CC BY 4.0
+- Nour laughing: "Toddler laughing (2 Years old)" by datari (#660407), CC0
+- Nour sleeping: "baby girl breathing" by josephvm (#442656), CC0
+- Baby eating: "2022-11-02-baby-eating-zoom-h5-005.wav" by ilmari_freesound (#656864), CC0
+- Baby crying: ESC-50 dataset (Karol J. Piczak, github.com/karolpiczak/ESC-50), CC BY-NC 3.0,
+  clips from Freesound #152007 and #167077
+
+GAME SOUNDS (Freesound.org)
+- Dice: "Dice Roll.mp3" by LoafDV (#94031) CC0; "6-Sided Die Rolled on Wood Table" by aunrea (#485950) CC0;
+  "playing_yahtzee-cup_sfx" by MutilatorBCB (#691376) CC0
+- Fireplace room and intro: "The Fireplace 3" by NoOneIsReal (#387128) CC0
+- Applause: "Small applause" by Breviceps (#462362) CC0; "small group applauding" by neilraouf (#484513) CC0;
+  "small_applause.wav" by Sclolex (#261617) CC0
+- Crowd: "aww.wav" by phmiller42 (#124996) CC0; "crowd oh disappointed" by mrrap4food (#619007) CC0
+- Heartbeat: "Heartbeat 97 BPM" by Cloud-10 (#688735) CC0
+- Stones: "Stone - Throwing pebbles" by Vrymaa (#734669) CC0; "impact-stone-heavy.wav" by kasparsj (#513694) CC0
+- Honey jar: "Coffee Jar Open.wav" by PixaPexelAudio (#674977) CC0
+- Join bell: "Ryuuzan_shop_door_bell00.wav" by ryuuzan (#192761) CC0
+- Buzzer: "buzzer.wav" by guitarguy1985 (#54047) CC0
+- Desk bell: "ding 3.wav" by organicmanpl (#149268) CC0
+- Dominoes: "Domino_sfx_pass" and "Domino_sfx_finishRound" by poenia (#745029, #745026) CC0;
+  "YVONNE Dominoes.wav" by gutiyvon (#465579) CC0; "DOMINOES SHUFFLING.mp3" by escobarrb26 (#538524) CC0
+- Bite: "monster_eat1.wav" by Vinrax (#160980) CC BY 4.0; "Monsters eating" by AudioPapkin (#712067) CC0
+- Card slap: "slap-cards.wav" by themfish (#45821) CC BY 4.0
+- Marbles: "mbs15.aif" by lsprice (#88981) CC BY 4.0; "Two marbles colliding" by D43thsilence (#755084) CC BY 4.0;
+  "Marbles_Bouncing on wooden floor 1" by Kaleidacoustic (#628994) CC0
+- Wooden chest: "Wooden Chest Open.wav" (#573654) CC0
+
+BABY CARE GAME - household sounds
+- FilmCow Recorded Sounds, github.com/mcdoolz/filmcow-recorded-sounds (royalty free)
+- CC0 Public Domain Sounds, github.com/lavenderdotpet/CC0-Public-Domain-Sounds (CC0)
+- Music box and xylophone tunes were made in code. Twinkle Twinkle, Frere Jacques and
+  Brahms' Lullaby are traditional melodies in the public domain.
+
+TITLE SCREEN PHOTOS (Wikimedia Commons, see each file page for full details)
+- "Brown bear (Ursus arctos arctos) running.jpg" - CC BY-SA
+- "6sided dice.jpg" by Diacritica - CC BY-SA
+- "Blackjack game example.JPG" - CC BY-SA 3.0
+- "Dominoes.jpg" - GFDL / CC BY-SA
+- "Historic Marbles.jpg" - US National Park Service, public domain
+- "Baby in ball pit.jpg" by Larry D. Moore - CC BY 4.0 (cropped to the toy balls)
+The title image made from these photos is shared under CC BY-SA 4.0.

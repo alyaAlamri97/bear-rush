@@ -30,10 +30,10 @@ import pygame
 
 import server as rules
 try:
-    import arena
+    import care
 except Exception as _ex:
-    arena = None
-    print("(ساحة القتال ما اشتغلت:", _ex, ")")
+    care = None
+    print("(لعبة العناية بالأطفال ما اشتغلت:", _ex, ")")
 try:
     import bear_view          # الشكل البصري (اختياري)
 except Exception as _ex:
@@ -54,7 +54,9 @@ SOUNDS_ZIP = os.path.join(HERE, "bear_sounds.zip")
 if not os.path.exists(SOUNDS_ZIP):
     SOUNDS_ZIP = os.path.join(RES, "bear_sounds.zip")
 MY_SOUNDS = os.path.join(HERE, "my_sounds")   # أصواتك: تغلب على كل الأصوات الثانية
-MAX_LEN = {"forest": 90, "win": 8, "lose": 6, "bear_roar": 6, "bear_die": 5, "eat": 5, "honey": 4,
+MAX_LEN = {"c_lullaby": 90, "c_song": 90, "c_fill": 8, "c_scrub": 6, "c_nour_cry": 8, "c_fahd_cry": 8,
+           "c_nour_laugh": 8, "c_fahd_laugh": 8, "c_drink": 5, "c_page": 4,
+           "forest": 90, "win": 8, "lose": 6, "bear_roar": 6, "bear_die": 5, "eat": 5, "honey": 4,
            "bear_step": 3, "run": 2.5, "dice": 2.5}  # الباقي: ٤ ثواني
 VOICE_RATE, VOICE_FRAME = 48000, 960   # ٢٠ ملي ثانية، ٤٨ كيلوهيرتز
 
@@ -138,7 +140,7 @@ class Sounds:
             loud = np.where(np.abs(x) > 0.02 * (np.abs(x).max() or 1))[0]
             if len(loud):
                 x = x[max(0, loud[0] - 2000): loud[-1] + 4000]
-            x = x[: int(MAX_LEN.get(key, 4) * 44100)]
+            x = x[: int(MAX_LEN.get(key, MAX_LEN.get(key.rsplit("_", 1)[0], 4)) * 44100)]
             fade = min(len(x) // 4, 2000)
             if fade:
                 x[-fade:] *= np.linspace(1, 0, fade)
@@ -797,6 +799,9 @@ class App:
         if getattr(self, "view", None):
             self.view.text(text)
 
+    def save(self):
+        save_profile(self.profile)
+
     @property
     def me(self):
         return self.profile.get("name") or "أنا"
@@ -828,7 +833,10 @@ class App:
     def main_menu(self):
         self.mode = "menu"
         self.reset_menus()
-        self.sounds.ambience("forest", 0.55)
+        if not getattr(self, "intro_done", False):
+            self.intro_done = True
+            self.sounds.play("intro", 0.9)
+        self.sounds.ambience("room", 0.4)
         self.state = None
         self.open_menu("ألعاب الطاولة", [
             ("العب مع بوتات، بدون نت", self.choose_offline_game),
@@ -867,48 +875,22 @@ class App:
             ("جاكارو", lambda: self.offline_setup("jackaroo")),
             ("أونو", lambda: self.offline_setup("uno")),
             ("دومينو", lambda: self.offline_setup("domino")),
-            ("ساحة القتال والملاكمة", self.fight_setup),
+            ("العناية بالأطفال: نور وفهد", self.care_setup),
             ("رجوع", self.close_menu)])
 
-    def fight_setup(self):
-        if not arena:
-            return self.say("ساحة القتال ما اشتغلت في جهازك.", interrupt=True)
-        cfg = {"mode": "arena", "bots": 3, "level": "medium"}
+    def care_setup(self):
+        if not care:
+            return self.say("لعبة العناية بالأطفال ما اشتغلت في جهازك.", interrupt=True)
 
-        def items():
-            its = [(f"الوضع: {'ملاكمة، واحد ضد واحد' if cfg['mode'] == 'boxing' else 'ساحة، آخر واحد يبقى'}. إنتر يغيره", cyc_mode)]
-            if cfg["mode"] == "arena":
-                its.append((f"عدد الأعداء: {cfg['bots']}. إنتر يغيره", cyc_bots))
-            its += [(f"صعوبة البوتات: {LV_AR[cfg['level']]}. إنتر يغيرها", cyc_level),
-                    ("ابدأ", start), ("رجوع", self.close_menu)]
-            return its
-
-        def refresh():
-            m = self.menus[-1]
-            m["items"] = items()
-            m["i"] = min(m["i"], len(m["items"]) - 1)
-            self.say(m["items"][m["i"]][0], interrupt=True)
-
-        def cyc_mode():
-            cfg["mode"] = "boxing" if cfg["mode"] == "arena" else "arena"
-            refresh()
-
-        def cyc_bots():
-            cfg["bots"] = cfg["bots"] % 6 + 1
-            refresh()
-
-        def cyc_level():
-            order = ["easy", "medium", "hard"]
-            cfg["level"] = order[(order.index(cfg["level"]) + 1) % 3]
-            refresh()
-
-        def start():
+        def start(kid):
             self.reset_menus()
             self.state = None
-            self.scene = arena.ArenaScene(self, cfg["mode"], 1 if cfg["mode"] == "boxing" else cfg["bots"],
-                                          cfg["level"])
+            self.scene = care.CareScene(self, kid)
 
-        self.open_menu("ساحة القتال", items())
+        self.open_menu("العناية بالأطفال. مين تبين تهتمين فيه", [
+            ("نور، البنت", lambda: start("nour")),
+            ("فهد، الولد", lambda: start("fahd")),
+            ("رجوع", self.close_menu)])
 
     def offline_setup(self, game):
         cfg = {"game": game, "bots": 3 if game == "jackaroo" else 2, "level": "medium",
@@ -1005,7 +987,7 @@ class App:
         if game == "bear":
             self.sounds.ambience("forest", 0.45)
         else:
-            self.sounds.ambience(None)
+            self.sounds.ambience("room", 0.25)    # ألعاب الطاولة في غرفة دافية جنب المدفأة
 
     def start_offline(self, players, cfg):
         self.mode = "offline"
