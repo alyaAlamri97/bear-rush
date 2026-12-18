@@ -83,7 +83,7 @@ OUTDOOR = {"park", "beach", "zoo", "farm"}
 # كل مهمة: (المفتاح، الوصف، كم مرة). المفاتيح: act:اسم النشاط، spec:اسم نشاط المكان، place:المكان، buy:الغرض
 LEVELS = [
     {"title": "يوم الولادة", "age": "يوم واحد", "stage": 0, "start": "maternity",
-     "intro": "{n} {t_born}! أنتِ في جناح الولادة في المستشفى، والممرضة جابت{h} لك ملفوف{h} في اللفة البيضا.",
+     "intro": "{t_born}! أنتِ في جناح الولادة في المستشفى، والممرضة جابت{h} لك {t_wrapped} في اللفة البيضا.",
      "missions": [("spec:أول حضن", "أول حضن", 1), ("spec:أول رضعة", "أول رضعة", 1),
                   ("spec:الممرضة تفحص المولود", "الممرضة تفحص المولود", 1), ("spec:أول لبسة", "أول لبسة", 1),
                   ("place:home", "روحي فيها البيت بالسيارة", 1)]},
@@ -100,13 +100,13 @@ LEVELS = [
     {"title": "سنة", "age": "سنة", "stage": 1,
      "intro": "{n} عمر{h} سنة! {t_crawls}، و{t_eats} أكل بالملعقة.",
      "missions": [("act:Birthday", "حفلة أول عيد ميلاد", 1), ("act:Cook", "اطبخي ل{h} أكل", 2),
-                  ("place:park", "وديها الحديقة", 1), ("act:Swing", "المرجيحة", 1),
-                  ("spec:فحص عند الدكتورة", "فحص السنة عند الدكتورة", 1)]},
+                  ("place:park", "ودي{h} الحديقة", 1), ("act:Swing", "المرجيحة", 1),
+                  ("act:PetPlay", "العبي مع القطوة لولو", 1)]},
     {"title": "سنتين", "age": "سنتين", "stage": 2,
      "intro": "{n} عمر{h} سنتين! {t_walks}، وكل شي يبي يلمسه.",
      "missions": [("act:Teeth", "فرشي أسنان{h}", 2), ("act:HideSeek", "العبوا غميضة", 1),
                   ("place:zoo", "حديقة الحيوانات", 1), ("act:Cook", "اطبخي ل{h}", 1),
-                  ("spec:التطعيم", "تطعيم السنتين", 1), ("job", "اشتغلي وكسبي فلوس مرتين", 2)]},
+                  ("act:PetFeed", "أكلي القطوة لولو", 1), ("job", "اشتغلي وكسبي فلوس مرتين", 2)]},
     {"title": "ثلاث سنين", "age": "ثلاث سنين", "stage": 3,
      "intro": "{n} عمر{h} ثلاث سنين! ودعت الحفاض، وجا وقت الروضة.",
      "missions": [("act:Potty", "وديها النونية", 2), ("place:kinder", "أول يوم في الروضة", 1),
@@ -137,6 +137,7 @@ def _lvl_text(s, txt):
     f = s.kid["fem"]
     return txt.format(n=s.kid["name"], h="ها" if f else "ه",
                       t_born="بنتك نور وصلت" if f else "ولدك فهد وصل",
+                      t_wrapped="ملفوفة" if f else "ملفوف",
                       t_laughs="صارت تضحك بصوت" if f else "صار يضحك بصوت",
                       t_crawls="صارت تحبي" if f else "صار يحبي", t_eats="تاكل" if f else "ياكل",
                       t_walks="صارت تمشي وتركض" if f else "صار يمشي ويركض",
@@ -611,7 +612,7 @@ def _medicine_done(s, _):
     s.sick = False
     s.prescription = False
     s.neglect = 0.0
-    s.immune_until = time.time() + 900
+    s.immune_until = time.time() + 3600
     s.st["energy"] = max(s.st["energy"], 60)
     s.memory("cured", "أول مرة [مرضت|مرض] و[تعالجت|تعالج] بعد الدكتورة والصيدلية", "c_h_pills")
     return (f"شربتي {s.kid['name']} الدوا، والحرارة نزلت. {s.kid['name']} {s.t('تعافت', 'تعافى')} خلاص! "
@@ -2038,7 +2039,7 @@ class Drive(Activity):
             self.seg_left = self.route[0][1]
             self.eng_start()
             self.say("يلا نسوق! امسكي سهم فوق عشان تمشين، وسهم تحت فرامل. يمين ويسار تلفين لما أقول لك، "
-                     "ومسافة البوري. خليني أدلك.")
+                     "ومسافة البوري. المرشد بيقول لك بصوته وين تلفين، اللف يمين تسمعينه من اليمين واللف يسار من اليسار.")
             if self.dest in WORK_GRANDMA:
                 self.later(6, lambda: self.say(f"مريتي بيت الجدة وخليتي {self.n} عندها.", interrupt=False))
             return
@@ -2047,7 +2048,7 @@ class Drive(Activity):
             self.horns += 1
             if self.slow_car:
                 self.slow_car = False
-                self.later(1.0, lambda: self.say("السيارة اللي قدامك وسعت لك الطريق.", interrupt=False))
+                self.later(1.0, lambda: self.guide("slow_moved", "السيارة اللي قدامك وسعت لك الطريق.", interrupt=False))
             elif random.random() < 0.4:
                 self.later(0.5, lambda: self.s.voice("laugh", 0.6))
 
@@ -2089,12 +2090,32 @@ class Drive(Activity):
         if kind == "turn" and self.seg_left <= 1.6:
             if want == val:
                 self.snd("c_d_blinker", 0.5, 0.5 if d > 0 else -0.5)
-                self.say(f"لفيتي {val}. ممتاز!")
+                self.guide("good", f"لفيتي {val}. ممتاز!")
                 self.next_seg()
             else:
-                self.say(f"لا، {val} مو {want}!")
+                k, p = self.gdir(val)
+                self.guide("no_" + k, f"لا، {val} مو {want}!", p)
         else:
-            self.say("كملي سيدا.")
+            self.guide("straight", "كملي سيدا.")
+
+    def guide(self, key, text, pan=0.0, interrupt=True):
+        """المرشد: صوت مسجل بدل الناطق عشان ما يتقطع. لو الصوت مو موجود يقوله الناطق."""
+        lst = self.s.app.sounds.snd.get("c_gps_" + key)
+        if not lst:
+            return self.say(text, interrupt)
+        ch = getattr(self, "gch", None)
+        if ch and ch.get_busy():
+            if not interrupt:
+                return self.later(0.8, lambda: self.guide(key, text, pan, interrupt))
+            ch.stop()
+        self.gch = lst[0].play()
+        if self.gch:
+            v = 1.0 * self.s.app.sounds.volume
+            self.gch.set_volume(v * min(1, 1 - pan), v * min(1, 1 + pan))
+
+    @staticmethod
+    def gdir(val):
+        return ("right", 0.45) if val == "يمين" else ("left", -0.45)
 
     def next_seg(self):
         self.ri += 1
@@ -2117,7 +2138,13 @@ class Drive(Activity):
                "slow": "قدامك سيارة تمشي بطيء. دقي بوري.",
                "bump": "قدامك مطب، خففي.",
                "arrive": f"وصلنا تقريباً، {self.dest_name()} على يمينك."}[kind]
-        self.say(msg, interrupt=False)
+        key = {"turn": "soon_", "light": "light_ahead", "crossing": "cross_ahead", "slow": "slow_ahead",
+               "bump": "bump_ahead", "arrive": "arrive_soon"}[kind]
+        pan = 0.0
+        if kind == "turn":
+            k, pan = self.gdir(val)
+            key += k
+        self.later(0.4, lambda: self.guide(key, msg, pan, interrupt=False))
 
     def update(self, dt):
         super().update(dt)
@@ -2145,13 +2172,18 @@ class Drive(Activity):
                 self.next_seg()
                 k2, v2 = self.route[self.ri]
                 if k2 == "turn":
-                    self.say(f"لفي {v2} الحين!")
+                    k, p = self.gdir(v2)
+                    self.guide("now_" + k, f"لفي {v2} الحين!", p)
                 elif k2 == "light":
-                    self.say("الإشارة حمرا! وقفي." if self.light_red else "الإشارة خضرا، كملي.")
+                    if self.light_red:
+                        self.guide("light_red", "الإشارة حمرا! وقفي.")
+                    else:
+                        self.guide("light_green", "الإشارة خضرا، كملي.")
         elif kind == "turn":
             if self.seg_left <= 0:
                 self.snd("c_d_chime", 0.5)
-                self.say(f"فاتك اللف! نعيد الطريق... لفي {val} الجاية.")
+                k, p = self.gdir(val)
+                self.guide("missed_" + k, f"فاتك اللف! نعيد الطريق... لفي {val} الجاية.", p)
                 self.route.insert(self.ri + 1, ("road", 4))
                 self.route.insert(self.ri + 2, ("turn", val))
                 self.next_seg()
@@ -2161,13 +2193,13 @@ class Drive(Activity):
                 if self.light_t <= 0:
                     self.light_red = False
                     self.snd("c_d_chime", 0.5)
-                    self.say("خضرا! امشي.")
+                    self.guide("go_green", "خضرا! امشي.")
                 elif self.seg_left <= 0.2 and self.speed > 0.15:
                     self.snd("c_d_skid", 0.8)
                     self.later(0.6, lambda: self.snd("c_d_otherhorn", 0.7, -0.5))
                     self.later(0.8, lambda: self.s.voice("cry", 0.7))
                     self.fines += 10
-                    self.say("قطعتي الإشارة الحمرا! مخالفة ١٠ عملات. انتبهي!")
+                    self.guide("ran_red", "قطعتي الإشارة الحمرا! مخالفة ١٠ عملات. انتبهي!")
                     self.light_red = False
                 if self.light_red:
                     self.seg_left = max(0.2, self.seg_left)
@@ -2177,16 +2209,16 @@ class Drive(Activity):
             if self.seg_left <= 0.3 and self.speed > 0.45:
                 if kind == "crossing":
                     self.snd("c_d_brake", 0.8)
-                    self.say("كنتي مسرعة عند ممر المشاة! خففي المرة الجاية.")
+                    self.guide("cross_fast", "كنتي مسرعة عند ممر المشاة! خففي المرة الجاية.")
                     self.fines += 5
                 else:
                     self.snd("c_tower", 0.6)
                     self.later(0.3, lambda: self.s.voice("fuss", 0.6))
-                    self.say("بوم! نطيتي المطب بسرعة.")
+                    self.guide("bump_hit", "بوم! نطيتي المطب بسرعة.")
                 self.next_seg()
             elif self.seg_left <= 0:
                 if kind == "crossing":
-                    self.say("الناس قطعوا. كملي.", interrupt=False)
+                    self.guide("cross_ok", "الناس قطعوا. كملي.", interrupt=False)
                 self.next_seg()
         elif kind == "slow":
             if self.seg_left <= 0:
@@ -2201,8 +2233,11 @@ class Drive(Activity):
         if self.fines:
             self.s.coins = max(0, self.s.coins - self.fines)
         good = self.fines == 0
-        msg = "وصلتي بالسلامة! سواقة ممتازة." if good else f"وصلتي، بس عليك مخالفات {self.fines} عملة."
-        self.say(msg)
+        if good:
+            self.guide("arrived_good", "وصلتي بالسلامة! سواقة ممتازة.")
+        else:
+            self.guide("arrived_fines", f"وصلتي، بس عليك مخالفات {self.fines} عملة.")
+            self.later(3.2, lambda: self.say(f"المخالفات {count_word(self.fines, 'عملة', 'عملات')}.", interrupt=False))
         if good:
             self.s.reward(5, 0)
             self.s.memory("drive", "أول مشوار سقتي فيه السيارة بنفسك وهم معك", "c_d_horn")
@@ -2226,7 +2261,7 @@ class Drive(Activity):
 
     def stop(self):
         if self.phase in ("drive",):
-            self.say("ما تقدرين توقفين في نص الشارع! كملي السواقة.")
+            self.guide("no_stop", "ما تقدرين توقفين في نص الشارع! كملي السواقة.")
             self.cancelled = False
             return
         pass
@@ -3183,6 +3218,57 @@ class SchoolMorning(Steps):
         self.finish(3, 0, f"{self.n} {self.t('جاهزة', 'جاهز')}! روحي باب البيت واطلعي بالسيارة للمدرسة.")
 
 
+# ---------------------------------------------------------------- القطوة لولو
+def cat_ok(s):
+    return s.level >= 2 or s.twins
+
+
+class PetFeed(Steps):
+    name = "أكل القطوة"
+    STEPS = [("افتحي كيس أكل القطوة.", "c_bag", 1, 0.8),
+             ("صبي الأكل في صحن لولو.", "c_cat_toy", 1, 1.0),
+             ("لولو جات تاكل.", "c_cat_eat", 1, 2.5)]
+
+    def intro(self):
+        return "لولو جوعانة وتموء عند المطبخ. "
+
+    def start(self):
+        self.snd("c_cat_meow", 0.7, 0.3)
+        super().start()
+
+    def complete(self):
+        life = self.s.app.profile.setdefault("life", {})
+        life["_cat"] = 100.0
+        self.later(0.6, lambda: self.snd("c_cat_purr", 0.6))
+        self.later(1.0, lambda: self.s.voice("laugh", 0.6))
+        self.finish(1, 0, f"لولو شبعت وقعدت تخرخر جنب {self.n}.")
+
+
+class PetPlay(Steps):
+    name = "اللعب مع القطوة"
+    STEPS = [("خذي عصاية الريشة والجرس.", "c_cat_toy", 1, 1.0),
+             ("حركيها قدام لولو!", "c_cat_toy", 3, 1.0),
+             ("خلي {n} [تمسح|يمسح] على ظهر لولو بشويش.", "c_cat_purr", 1, 1.5)]
+
+    def on_press(self, step, count):
+        if step == 1:
+            self.later(0.4, lambda: self.s.voice_all("laugh", 0.8))
+            if count == 2:
+                self.later(0.8, lambda: self.snd("c_cat_meow", 0.6, random.uniform(-0.5, 0.5)))
+
+    def complete(self):
+        s = self.s
+        s.both(lambda: s.bump({"fun": 20, "love": 5}))
+        s.memory_all("cat", "أول مرة [لعبت|لعب] مع القطوة لولو و[ضحكت|ضحك] لما خرخرت", "c_cat_purr")
+        self.finish(2, 0, f"{s.names()} {'مستانسين' if s.twins else self.t('مستانسة', 'مستانس')} مع لولو!")
+
+
+CHORES.setdefault("bathroom", []).append(
+    {"name": "نظفي صندوق رمل لولو", "steps": [("شيلي الرمل الوسخ بالمجرفة.", "c_cat_litter", 1),
+                                              ("حطي رمل نظيف.", "c_cat_litter", 1)],
+     "done": _house_up(12), "coins": 1, "voice": None, "cat": True})
+
+
 ACT_MEMORY = {
     "Tickle": ("laugh", "أول ضحكة من القلب لما دغدغتي[ها|ه]", "voice:laugh"),
     "Bath": ("bath", "أول حمام بالبطة والفقاعات", "c_splash"),
@@ -3713,6 +3799,20 @@ class CareScene:
             if h0 >= 30 > self.house_clean() and self.room in ROOMS:
                 self.app.say("البيت صار وسخ! الأطفال ممكن يمرضون. نظفي من قوائم الغرف: الصالة والمطبخ والحمام.",
                              interrupt=False)
+        if cat_ok(self) and not self.with_grandma:
+            life = self.app.profile.setdefault("life", {})
+            life["_cat"] = max(0.0, life.get("_cat", 80.0) - dt / 60.0 * 2.0)
+            if not life.get("_cat_met") and self.room in ROOMS and not (self.act and not self.act.done):
+                life["_cat_met"] = True
+                self.app.sounds.play("c_cat_meow", 0.7, 0.4)
+                self.app.say("عندكم ضيفة جديدة! قطوة صغيرة بيضا اسمها لولو صارت تعيش معكم. "
+                             "تأكلينها من المطبخ، وتلعبون معها في الصالة.", interrupt=False)
+            self.cat_t = getattr(self, "cat_t", 40.0) - dt
+            if self.cat_t <= 0 and self.room in ROOMS:
+                hungry = life["_cat"] < 40
+                self.cat_t = random.uniform(25, 45) if hungry else random.uniform(70, 140)
+                self.app.sounds.play("c_cat_meow" if hungry or random.random() < 0.5 else "c_cat_purr",
+                                     0.45, random.uniform(-0.7, 0.7))
         self.weather_t -= dt * speed
         if self.weather_t <= 0:
             self.weather_t = random.uniform(240, 480)
@@ -4121,6 +4221,9 @@ class CareScene:
             if lv >= 3:
                 it.append(self.act_item("مشروع الأكل: استقبلي طلبات وبيعي", FoodBiz))
                 it.append(self.act_item("طلبات الكيك: اخبزي وبيعي", CakeOrder))
+            if cat_ok(self):
+                hungry = self.app.profile.setdefault("life", {}).get("_cat", 80) < 40
+                it.append(self.act_item("أكلي القطوة لولو" + ("، جوعانة" if hungry else ""), PetFeed))
             if self.weather == "hot":
                 it.append(self.act_item(f"عطي {self.kid['name']} مويه باردة", Water))
             it.append(("افتحي الثلاجة", self.fridge))
@@ -4138,6 +4241,8 @@ class CareScene:
                 it.append(("الخياطة تنفتح من المرحلة الثالثة", lambda: self.app.say(
                     "الحين وقت " + self.kid["name"] + ". شغل الخياطة يبدا من المرحلة الثالثة.", interrupt=True)))
         elif r == "living":
+            if cat_ok(self):
+                it.append(self.act_item("العبي مع القطوة لولو", PetPlay))
             if age >= 1:
                 it.append(self.act_item("حفلة عيد ميلاد، ١٥ عملة", Birthday))
             if age >= 4:
@@ -4207,6 +4312,8 @@ class CareScene:
             it.append(("ارجعي البيت", lambda: self.begin(Drive, "home")))
         if r in CHORES and self.house_clean() < 95:
             for sp in CHORES[r]:
+                if sp.get("cat") and not cat_ok(self):
+                    continue
                 it.append((sp["name"], lambda sp=sp: self.begin(PlaceAct, sp)))
         if r in ROOMS:
             it += self.walk_items()
@@ -4588,10 +4695,10 @@ class CareScene:
                              interrupt=False)
                 self.voice("cry", 0.7)
         # المرض: بس لو طال الإهمال، وبعد العلاج فيه مناعة ربع ساعة
-        neglected = st["clean"] < 20 or st["hunger"] < 12 or self.house_clean() < 15
-        self.neglect = max(0.0, self.neglect + (dt if neglected else -dt * 2))
-        if (not self.sick and self.neglect > 90 and time.time() > self.immune_until
-                and random.random() < dt / 30):
+        neglected = (st["clean"] < 10 and st["hunger"] < 15) or (st["clean"] < 8 and self.house_clean() < 10)
+        self.neglect = max(0.0, self.neglect + (dt if neglected else -dt * 3))
+        if (not self.sick and self.neglect > 300 and time.time() > self.immune_until
+                and random.random() < dt / 120):
             self.sick = True
             self.neglect = 0.0
             self.app.say(f"{self.kid['name']} {self.t('تعبانة', 'تعبان')}! جسم{self.t('ها', 'ه')} حار و{self.t('تكح', 'يكح')}. "
