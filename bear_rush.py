@@ -33,7 +33,7 @@ try:
     import care
 except Exception as _ex:
     care = None
-    print("(لعبة العناية بالأطفال ما اشتغلت:", _ex, ")")
+    print("(لعبة محاكاة الحياة الطبيعية ما اشتغلت:", _ex, ")")
 try:
     import bear_view          # الشكل البصري (اختياري)
 except Exception as _ex:
@@ -875,23 +875,62 @@ class App:
             ("جاكارو", lambda: self.offline_setup("jackaroo")),
             ("أونو", lambda: self.offline_setup("uno")),
             ("دومينو", lambda: self.offline_setup("domino")),
-            ("العناية بالأطفال: نور وفهد", self.care_setup),
+            ("محاكاة الحياة الطبيعية: نور وفهد", self.care_setup),
             ("رجوع", self.close_menu)])
 
     def care_setup(self):
         if not care:
-            return self.say("لعبة العناية بالأطفال ما اشتغلت في جهازك.", interrupt=True)
+            return self.say("محاكاة الحياة الطبيعية ما اشتغلت في جهازك.", interrupt=True)
+        life = self.profile.get("life") or {}
 
-        def start(kid):
-            self.reset_menus()
-            self.state = None
-            self.scene = care.CareScene(self, kid)
+        def both():
+            ok = all(int((life.get(k) or {}).get("level", 0)) >= 1 for k in ("nour", "fahd"))
+            if not ok:
+                return self.say("عشان تلعبين بالاثنين مع بعض، خلصي يوم الولادة لنور وفهد أول.", interrupt=True)
+            self.care_start("both", None)
 
-        self.open_menu("العناية بالأطفال. مين تبين تهتمين فيه", [
-            ("نور، البنت", lambda: start("nour")),
-            ("فهد، الولد", lambda: start("fahd")),
-            ("الاثنين مع بعض: نور وفهد", lambda: start("both")),
+        self.open_menu("محاكاة الحياة الطبيعية. مين تبين تربين", [
+            ("نور، البنت", lambda: self.care_levels("nour")),
+            ("فهد، الولد", lambda: self.care_levels("fahd")),
+            ("نور وفهد مع بعض", both),
             ("رجوع", self.close_menu)])
+
+    def care_start(self, kid, level):
+        self.reset_menus()
+        self.state = None
+        self.scene = care.CareScene(self, kid, level)
+
+    def care_levels(self, kid):
+        life = self.profile.get("life") or {}
+        sv = life.get(kid) or {}
+        name = care.KIDS[kid]["name"]
+        started = "level" in sv
+        cur = int(sv.get("level", 0))
+        done = list(sv.get("done_levels") or [])
+        items = []
+        if started:
+            items.append((f"كملي: المرحلة {cur + 1}، {care.LEVELS[cur]['title']}", lambda: self.care_start(kid, None)))
+        else:
+            items.append(("ابدئي الحياة من يوم الولادة", lambda: self.care_start(kid, None)))
+        for i, L in enumerate(care.LEVELS):
+            n = i + 1
+            unlocked = n == 1 or (n - 1) in done or n == cur + 1
+            state = "خلصتيها" if n in done else ("مفتوحة" if unlocked else "مقفلة")
+            if unlocked and started:
+                act = (lambda i=i: self.care_start(kid, i))
+            elif unlocked:
+                act = (lambda: self.care_start(kid, None))
+            else:
+                act = (lambda n=n: self.say(f"المرحلة {n} مقفلة. خلصي المرحلة {n - 1} أول.", interrupt=True))
+            items.append((f"المرحلة {n}: {L['title']}، {state}", act))
+        if started:
+            def restart():
+                (self.profile.setdefault("life", {})).pop(kid, None)
+                self.care_start(kid, None)
+            items.append(("ابدئي من جديد من يوم الولادة", lambda: self.open_menu(
+                f"متأكدة؟ بتبدين حياة {name} من جديد", [("لا، رجوع", self.close_menu), ("نعم، من جديد", restart)])))
+        items.append(("رجوع", self.close_menu))
+        self.open_menu(f"مراحل {name}", items)
 
     def offline_setup(self, game):
         cfg = {"game": game, "bots": 3 if game == "jackaroo" else 2, "level": "medium",

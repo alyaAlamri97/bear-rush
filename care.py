@@ -36,8 +36,9 @@ ROOMS = {
     "bathroom": "الحمام",
     "living": "الصالة",
     "door": "باب البيت",
+    "sewing": "غرفة الخياطة",
 }
-HOME_ORDER = ["nursery", "kitchen", "bathroom", "living", "door"]
+HOME_ORDER = ["nursery", "kitchen", "bathroom", "living", "sewing", "door"]
 PLACES = {
     "market": "السوبرماركت",
     "shop": "محل الملابس والألعاب",
@@ -53,23 +54,200 @@ PLACES = {
     "gas": "محطة البنزين",
     "carwash": "مغسلة السيارات",
     "farm": "مزرعة الجد",
+    "maternity": "جناح الولادة في المستشفى",
+    "school": "المدرسة",
+    "delivery": "بيت الزبون، شغل التوصيل",
+    "cleanjob": "شغل التنظيف في بيت زبونة",
     "car": "السيارة",
 }
 # أقل عمر لكل مكان
 PLACE_AGE = {"zoo": 1, "beach": 1, "restaurant": 1, "kinder": 3, "park": 1}
-PLACE_ORDER = ["salon", "market", "shop", "hospital", "pharmacy", "bakery", "restaurant", "park", "beach", "zoo",
+PLACE_ORDER = ["school", "salon", "cleanjob", "delivery", "market", "shop", "hospital", "pharmacy", "bakery", "restaurant", "park", "beach", "zoo",
                "farm", "kinder", "gas", "carwash"]
 PLACE_AMB = {"market": ("c_amb_market", 0.45), "shop": ("c_amb_mall", 0.35), "park": ("c_amb_park", 0.5),
              "salon": ("c_amb_salon", 0.3), "car": ("c_amb_drive", 0.0),
              "hospital": ("c_amb_hospital", 0.35), "pharmacy": ("c_amb_city", 0.15), "bakery": ("c_amb_bakery", 0.35),
              "restaurant": ("c_amb_restaurant", 0.35), "beach": ("c_amb_beach", 0.5), "zoo": ("c_amb_zoo", 0.4),
-             "kinder": ("c_amb_kinder", 0.35), "gas": ("c_amb_city", 0.35), "carwash": ("c_amb_city", 0.3), "farm": ("c_amb_farm", 0.45)}
+             "kinder": ("c_amb_kinder", 0.35), "gas": ("c_amb_city", 0.35), "carwash": ("c_amb_city", 0.3), "farm": ("c_amb_farm", 0.45),
+             "maternity": ("c_amb_hospital", 0.25), "school": ("c_amb_kinder", 0.35), "delivery": ("c_amb_city", 0.3),
+             "cleanjob": ("c_amb_home", 0.2)}
 PHOTO = {"nursery": "nursery", "kitchen": "kitchen", "bathroom": "bathroom", "living": "living",
          "door": "frontdoor", "market": "market", "shop": "clothes", "park": "playground", "car": "car",
          "salon": "salon", "hospital": "hospital", "pharmacy": "pharmacy", "bakery": "bakery",
          "restaurant": "restaurant", "beach": "beach", "zoo": "zoo", "kinder": "kinder", "gas": "gas",
-         "carwash": "carwash", "farm": "farm"}
+         "carwash": "carwash", "farm": "farm", "maternity": "hospital", "school": "school",
+         "delivery": "delivery", "cleanjob": "cleanjob", "sewing": "sewing"}
 OUTDOOR = {"park", "beach", "zoo", "farm"}
+
+# ====================================================================== المراحل: من يوم الولادة لين المدرسة
+# كل مهمة: (المفتاح، الوصف، كم مرة). المفاتيح: act:اسم النشاط، spec:اسم نشاط المكان، place:المكان، buy:الغرض
+LEVELS = [
+    {"title": "يوم الولادة", "age": "يوم واحد", "stage": 0, "start": "maternity",
+     "intro": "{n} {t_born}! أنتِ في جناح الولادة في المستشفى، والممرضة جابت{h} لك ملفوف{h} في اللفة البيضا.",
+     "missions": [("spec:أول حضن", "أول حضن", 1), ("spec:أول رضعة", "أول رضعة", 1),
+                  ("spec:الممرضة تفحص المولود", "الممرضة تفحص المولود", 1), ("spec:أول لبسة", "أول لبسة", 1),
+                  ("place:home", "روحي فيها البيت بالسيارة", 1)]},
+    {"title": "الشهر الأول", "age": "شهر", "stage": 0,
+     "intro": "{n} عمر{h} شهر. المولود يجوع كثير وينام كثير، وانتبهي للحفاض.",
+     "missions": [("act:Bottle", "سوي رضاعة", 3), ("act:Diaper", "غيري الحفاض", 3), ("act:Sleep", "نومي{h}", 2),
+                  ("act:Bath", "حمّمي{h}", 1), ("act:Songs", "غني ل{h} تهويدة", 1),
+                  ("spec:التطعيم", "أول تطعيم في المستشفى", 1)]},
+    {"title": "ستة شهور", "age": "ستة شهور", "stage": 0,
+     "intro": "{n} عمر{h} ستة شهور! {t_laughs} وتحب{h} الألعاب والقصص.",
+     "missions": [("act:Bottle", "سوي رضاعة", 2), ("act:Play", "العبي مع{h} بالألعاب", 2), ("act:Tickle", "دغدغي{h}", 1),
+                  ("act:Story", "اقري ل{h} قصة", 1), ("act:Dress", "لبسي{h} من الخزانة", 1),
+                  ("place:market", "خذي{h} معك السوق", 1), ("chore", "نظفي البيت مرتين", 2)]},
+    {"title": "سنة", "age": "سنة", "stage": 1,
+     "intro": "{n} عمر{h} سنة! {t_crawls}، و{t_eats} أكل بالملعقة.",
+     "missions": [("act:Birthday", "حفلة أول عيد ميلاد", 1), ("act:Cook", "اطبخي ل{h} أكل", 2),
+                  ("place:park", "وديها الحديقة", 1), ("act:Swing", "المرجيحة", 1),
+                  ("spec:فحص عند الدكتورة", "فحص السنة عند الدكتورة", 1)]},
+    {"title": "سنتين", "age": "سنتين", "stage": 2,
+     "intro": "{n} عمر{h} سنتين! {t_walks}، وكل شي يبي يلمسه.",
+     "missions": [("act:Teeth", "فرشي أسنان{h}", 2), ("act:HideSeek", "العبوا غميضة", 1),
+                  ("place:zoo", "حديقة الحيوانات", 1), ("act:Cook", "اطبخي ل{h}", 1),
+                  ("spec:التطعيم", "تطعيم السنتين", 1), ("job", "اشتغلي وكسبي فلوس مرتين", 2)]},
+    {"title": "ثلاث سنين", "age": "ثلاث سنين", "stage": 3,
+     "intro": "{n} عمر{h} ثلاث سنين! ودعت الحفاض، وجا وقت الروضة.",
+     "missions": [("act:Potty", "وديها النونية", 2), ("place:kinder", "أول يوم في الروضة", 1),
+                  ("place:farm", "زوري مزرعة الجد", 1), ("act:Dress", "لبسي{h}", 1), ("chore", "نظفي البيت", 3)]},
+    {"title": "أربع سنين", "age": "أربع سنين", "stage": 4,
+     "intro": "{n} عمر{h} أربع سنين! {t_curious}، ويحب يعد ويتعلم.",
+     "missions": [("act:Learn", "علمي{h} العد", 2), ("place:beach", "طلعة البحر", 1), ("act:Teeth", "فرشي أسنان{h}", 1),
+                  ("act:Play", "العبي مع{h}", 2), ("act:Story", "قصة قبل النوم", 1), ("job", "اشتغلي وكسبي فلوس", 3)]},
+    {"title": "خمس سنين", "age": "خمس سنين", "stage": 5,
+     "intro": "{n} عمر{h} خمس سنين! السنة الجاية المدرسة، يلا نتجهز.",
+     "missions": [("act:Birthday", "حفلة عيد الميلاد الخامس", 1), ("act:Learn", "دروس العد", 2),
+                  ("buy:school_bag", "اشتري شنطة المدرسة من محل الملابس", 1),
+                  ("buy:uniform", "اشتري زي المدرسة من محل الملابس", 1), ("act:Bath", "حمام", 1)]},
+    {"title": "أول يوم في المدرسة", "age": "ست سنين", "stage": 5,
+     "intro": "اليوم أكبر يوم! {n} {t_school} المدرسة لأول مرة.",
+     "missions": [("act:SchoolMorning", "جهزي{h} الصبح للمدرسة", 1), ("place:school", "وصلي{h} المدرسة بالسيارة", 1),
+                  ("spec:الطابور الصباحي", "الطابور الصباحي", 1), ("spec:وصلي للصف", "وصلي{h} للصف", 1),
+                  ("spec:استلمي بعد الدوام", "استلمي{h} بعد الدوام", 1)]},
+]
+# أقل مرحلة (رقم من ١) يفتح فيها المكان
+PLACE_LEVEL = {"maternity": 1, "market": 2, "shop": 2, "hospital": 2, "pharmacy": 2, "bakery": 2, "gas": 2,
+               "carwash": 2, "restaurant": 3, "farm": 3, "salon": 3, "cleanjob": 3, "delivery": 3,
+               "park": 4, "beach": 4, "zoo": 4, "kinder": 6, "school": 9}
+WORK_GRANDMA = {"salon", "cleanjob"}
+
+
+def _lvl_text(s, txt):
+    f = s.kid["fem"]
+    return txt.format(n=s.kid["name"], h="ها" if f else "ه",
+                      t_born="بنتك نور وصلت" if f else "ولدك فهد وصل",
+                      t_laughs="صارت تضحك بصوت" if f else "صار يضحك بصوت",
+                      t_crawls="صارت تحبي" if f else "صار يحبي", t_eats="تاكل" if f else "ياكل",
+                      t_walks="صارت تمشي وتركض" if f else "صار يمشي ويركض",
+                      t_curious="صارت تسأل عن كل شي" if f else "صار يسأل عن كل شي",
+                      t_school="بتروح" if f else "بيروح")
+
+
+# أعمال البيت: ترفع نظافة البيت، والبيت النظيف يحمي الأطفال من المرض
+def _house_up(amount):
+    def done(s, _):
+        s.set_house(s.house_clean() + amount)
+        s.event("chore")
+        return f"البيت صار أنظف: {int(s.house_clean())} بالمية."
+    return done
+
+
+CHORES = {
+    "living": [{"name": "رتبي الألعاب", "steps": [("لمي الألعاب من الأرض.", "c_block", 3), ("حطيها في الصندوق.", "c_cloth", 1)],
+                "done": _house_up(12), "coins": 1, "voice": None},
+               {"name": "شفطي السجاد بالمكنسة", "steps": [("شغلي المكنسة.", "c_j_vacuum", 1), ("مري على السجاد.", "c_j_vacuum", 2)],
+                "done": _house_up(20), "coins": 2, "voice": None}],
+    "kitchen": [{"name": "اغسلي الصحون", "steps": [("صبي الصابون.", "c_j_spray", 1), ("اغسلي الصحون.", "c_j_dishes", 2),
+                                               ("نشفيها ورتبيها.", "c_k_plate", 1)],
+                 "done": _house_up(15), "coins": 1, "voice": None},
+                {"name": "امسحي الأرض", "steps": [("عبي سطل المويه.", "c_fill", 1), ("امسحي.", "c_j_mop", 3)],
+                 "done": _house_up(20), "coins": 2, "voice": None}],
+    "bathroom": [{"name": "شغلي الغسالة وانشري الملابس", "steps": [("حطي الملابس الوسخة في الغسالة.", "c_cloth", 1),
+                                                                ("شغليها.", "c_j_wmach", 1), ("انشري الملابس.", "c_j_sheets", 2)],
+                  "done": _house_up(15), "coins": 2, "voice": None},
+                 {"name": "نظفي الحمام", "steps": [("رشي المنظف.", "c_j_spray", 2), ("فركي ونظفي.", "c_wipe", 2)],
+                  "done": _house_up(18), "coins": 2, "voice": None}],
+    "nursery": [{"name": "رتبي السرير", "steps": [("نفضي البطانية.", "c_j_sheets", 1), ("رتبي المخدة.", "c_blanket", 1)],
+                 "done": _house_up(10), "coins": 1, "voice": None}],
+    "door": [{"name": "طلعي الزبالة", "steps": [("سكري كيس الزبالة.", "c_bag", 1), ("ارميه في الحاوية برا.", "c_j_trash", 1)],
+              "done": _house_up(12), "coins": 1, "voice": None}],
+}
+
+
+def _school_morning_wear(s):
+    u = "uniform_girl" if s.kid["fem"] else "uniform_boy"
+    if u in s.clothes:
+        s.wear["body"] = s.wearing = u
+    if "school_bag" in s.clothes:
+        s.wear["acc"] = "school_bag"
+
+
+def _picked_up(s, _):
+    s.memory("school", "أول يوم في المدرسة، [رجعت|رجع] ل[ك|ك] بيد[ها|ه] رسمة", "c_school_bell")
+    return (f"{s.kid['name']} {s.t('طلعت تركض لك', 'طلع يركض لك')}، وبيد{s.t('ها', 'ه')} رسمة: ماما و{s.kid['name']} "
+            f"قدام المدرسة. أول يوم خلص على خير!")
+
+
+def _delivered(s, _):
+    s.deliveries = getattr(s, "deliveries", 0) + 1
+    s.delivered_here = True
+    tip = random.choice([0, 0, 3, 5])
+    s.coins += tip
+    s.event("job")
+    return "سلمتي الطلب، والزبون شكرك." + (f" وعطاك بقشيش {tip} عملات!" if tip else "")
+
+
+PLACE_ACTS_EXTRA = {
+    "maternity": [
+        {"name": "أول حضن", "steps": [
+            ("الممرضة تمد لك {n}.", "voice:cry", 1),
+            ("خذي{h} في حضنك بشويش، وراس{h} على صدرك.", "c_hug", 1),
+            ("{n} [سمعت|سمع] دقات قلبك و[هدت|هدا].", "c_h_heart", 1)],
+         "done": "أول حضن بينك وبين {n}. لحظة ما تنتسى أبد.", "effects": {"love": 25}, "voice": "coo"},
+        {"name": "أول رضعة", "steps": [
+            ("الممرضة عطتك رضاعة صغيرة دافية.", "c_pourw", 1),
+            ("عطي {n} الرضاعة بشويش.", "c_drink", 2),
+            ("طبطبي على ظهر{h} لين [تكرع|يكرع].", "c_newborn_hiccup", 2)],
+         "done": "{n} [شبعت|شبع] و[غمضت|غمض] عيون{h}.", "effects": {"hunger": 40}, "voice": "coo"},
+        {"name": "الممرضة تفحص المولود", "steps": [
+            ("الممرضة تحط {n} على الميزان.", "c_h_scale", 1),
+            ("تسمع قلب{h} بالسماعة.", "c_h_heart", 1),
+            ("تقيس طول{h} بالمتر.", "c_j_tape", 1)],
+         "done": "وزن{h} ثلاث كيلو وطول{h} خمسين سانتي. ما شاء الله، صحت{h} ممتازة!", "effects": {"love": 5}},
+        {"name": "أول لبسة", "steps": [
+            ("لبسي{h} بدلة المولود الصفرا.", "c_cloth", 1),
+            ("والطاقية القطن والجوارب.", "c_cloth", 2),
+            ("لفي{h} في اللفة البيضا.", "c_blanket", 1)],
+         "done": lambda s, _: (s.wear.update({"body": "newborn_yellow", "head": "newborn_cap", "shoes": "mittens"}),
+                               "شكل{0} يجنن في أول لبسة!".format("ها" if s.kid["fem"] else "ه"))[1],
+         "effects": {"love": 5}, "voice": "coo"},
+    ],
+    "school": [
+        {"name": "الطابور الصباحي", "intro": "ساحة المدرسة مليانة طلاب.", "steps": [
+            ("جرس المدرسة يدق!", "c_school_bell", 1),
+            ("الطلاب يصفون في الطابور.", "c_steps", 1),
+            ("{n} [وقفت|وقف] في الطابور مع زملاء{h} الجدد.", "c_kids_clap", 1)],
+         "done": "{n} [وقفت|وقف] مثل الكبار!", "effects": {"fun": 5}, "voice": "happy"},
+        {"name": "وصلي للصف", "steps": [
+            ("المعلمة ترحب ب{n} عند باب الصف.", "c_creak", 1),
+            ("{n} [خايفة|خايف] شوي، احضني{h} وقولي ل{h} لا [تخافين|تخاف].", "c_hug", 2),
+            ("[قعدت|قعد] على الكرسي و[طلعت|طلع] الدفتر والقلم.", "c_pencil", 1)],
+         "done": "ودعتي {n}، وقلبك مع{h}!", "effects": {"love": 10}, "voice": "coo"},
+        {"name": "استلمي بعد الدوام", "steps": [
+            ("جرس نهاية الدوام!", "c_school_bell", 1),
+            ("الطلاب يطلعون.", "c_run", 1),
+            ("احضني{h}.", "c_hug", 1)],
+         "done": _picked_up, "effects": {"love": 15, "fun": 10}, "coins": 10, "voice": "laugh"},
+    ],
+    "delivery": [
+        {"name": "سلمي الطلب", "intro": "وصلتي بيت الزبون.", "steps": [
+            ("طلعي الطلب من شنطة السيارة.", "c_j_box", 1),
+            ("دقي الجرس.", "c_j_doorbell", 1),
+            ("الزبون فتح الباب. عطيه الطلب.", "c_creak", 1)],
+         "done": _delivered, "coins": 15, "voice": None},
+    ],
+}
 
 # ====================================================================== الوقت والجو
 GAME_MIN_PER_SEC = 0.7          # كل ثانية حقيقية = ٠٫٧ دقيقة في اللعبة، يعني الساعة تقريباً دقيقة ونص
@@ -216,9 +394,16 @@ MARKET = [
 # القطعة: body لبس، coat جاكيت، shoes رجول، head راس وشعر، acc إكسسوار
 SLOTS = {"body": "اللبس", "coat": "الجاكيت", "shoes": "الرجول", "head": "الراس", "acc": "الإكسسوار"}
 CLOTHES = [
+    # --- مواليد للكل
+    ("swaddle", "لفة المولود", 10, "لفة قطن بيضا ناعمة، تلفين فيها المولود عشان يحس بالدفا والأمان.", 0, 0, "a", "body"),
+    ("newborn_yellow", "بدلة المولود الصفرا", 12, "بدلة صفرا فاتحة بأكمام طويلة، وقفازات صغيرة تحمي الأظافر.", 0, 1, "a", "body"),
+    ("newborn_cap", "طاقية قطن للمولود", 5, "طاقية قطن صغيرة تدفي راس المولود.", 0, 1, "a", "head"),
+    ("mittens", "جوارب وقفازات مولود", 5, "جوارب وقفازات قطن صغيرة بيضا.", 0, 1, "a", "shoes"),
     # --- بنات
     ("onesie_pink", "بدلة قطن وردية", 15, "بدلة قطعة وحدة وردية فاتحة، ناعمة، وعلى صدرها أرنب أبيض صغير، وأزرارها من تحت.", 0, 1, "f", "body"),
     ("onesie_flowers", "بدلة الورود", 18, "بدلة بيضا مليانة ورود صغيرة وردية وصفرا، ورقبتها فيها كشكش.", 0, 1, "f", "body"),
+    ("onesie_butterfly", "بدلة الفراشات", 16, "بدلة ليلكية فيها فراشات صغيرة ملونة.", 0, 1, "f", "body"),
+    ("onesie_kitty", "بدلة القطوة", 16, "بدلة وردية غامقة عليها وجه قطوة، وذيل صغير ورا.", 0, 1, "f", "body"),
     ("romper_bunny", "رومبر الأرنب", 22, "رومبر وردي بكابوس له أذنين أرنب طويلة، وذيل قطن مدور ورا.", 0, 1, "f", "body"),
     ("tutu_baby", "بدي وتنورة توتو", 24, "بدي أبيض وتحته تنورة توتو وردية منفوشة من التل، مثل الباليرينا الصغيرة.", 0, 2, "f", "body"),
     ("dress_yellow", "فستان أصفر", 25, "فستان أصفر مثل الشمس، فيه ورود بيضا صغيرة وشريطة على الخصر.", 1, 3, "f", "body"),
@@ -238,6 +423,9 @@ CLOTHES = [
     # --- أولاد
     ("onesie_blue", "بدلة قطن زرقا", 15, "بدلة قطعة وحدة زرقا فاتحة، فيها نجوم صفرا صغيرة، وأزرارها من تحت.", 0, 1, "m", "body"),
     ("onesie_cars", "بدلة السيارات", 18, "بدلة رمادية عليها سيارات صغيرة حمرا وزرقا.", 0, 1, "m", "body"),
+    ("onesie_tiger", "بدلة النمر", 16, "بدلة برتقالية بخطوط مثل النمر، وكابوس بأذنين.", 0, 1, "m", "body"),
+    ("onesie_whale", "بدلة الحوت", 16, "بدلة زرقا عليها حوت يرش مويه.", 0, 1, "m", "body"),
+    ("overall_baby", "سالوبيت قطن صغير", 18, "سالوبيت قطن رمادي وتحته بدي أبيض.", 0, 1, "m", "body"),
     ("romper_bear", "رومبر الدب", 22, "رومبر بني بكابوس له أذنين دب مدورة، دافي وناعم.", 0, 1, "m", "body"),
     ("overall_jeans", "سالوبيت جينز", 25, "سالوبيت جينز أزرق بحمالات، وجيب قدام عليه رسمة سيارة حمرا.", 1, 3, "m", "body"),
     ("polo_shorts", "قميص بولو وشورت", 22, "قميص بولو أزرق كحلي وشورت بيج، شكله مرتب.", 1, 5, "m", "body"),
@@ -249,6 +437,8 @@ CLOTHES = [
     ("pajama_rocket", "بيجامة الصواريخ", 22, "بيجامة زرقا غامقة فيها صواريخ وكواكب.", 1, 5, "m", "body"),
     ("swim_boy", "شورت سباحة", 15, "شورت سباحة برتقالي فيه رسمات سمك.", 1, 5, "m", "body"),
     # --- للكل
+    ("uniform_girl", "زي المدرسة للبنات", 30, "مريول مدرسة كحلي وتحته قميص أبيض وبنطلون أبيض، ومعه شيلة بيضا.", 5, 5, "f", "body"),
+    ("uniform_boy", "زي المدرسة للأولاد", 30, "دشداشة مدرسة بيضا نظيفة، ومعها كمة بيضا.", 5, 5, "m", "body"),
     ("pajama_stars", "بيجامة النجوم", 20, "بيجامة كحلية فيها قمر ونجوم فضية تلمع في الظلام.", 1, 5, "a", "body"),
     # --- جواكيت
     ("cardigan_pink", "جاكيت صوف وردي", 22, "جاكيت صوف وردي بأزرار على شكل قلوب.", 0, 5, "f", "coat"),
@@ -276,10 +466,13 @@ CLOTHES = [
     ("sunglasses", "نظارة شمس", 10, "نظارة شمس صغيرة إطارها ملون.", 1, 5, "a", "acc"),
     ("bracelets", "أساور ملونة", 8, "أساور خرز ملونة ناعمة.", 1, 5, "f", "acc"),
     ("bag_small", "شنطة صغيرة", 18, "شنطة صغيرة وردية على شكل قطوة، فيها مراية.", 2, 5, "f", "acc"),
+    ("school_bag", "شنطة المدرسة", 25, "شنطة مدرسة بعجلات، فيها مقلمة ودفتر وعلبة أكل.", 5, 5, "a", "acc"),
     ("backpack_dino", "شنطة ظهر ديناصور", 20, "شنطة ظهر خضرا لها شوك ديناصور من قماش.", 3, 5, "a", "acc"),
     ("watch_toy", "ساعة يد", 12, "ساعة يد ملونة عقاربها تتحرك.", 3, 5, "m", "acc"),
 ]
-CLOTH_COLOR = {"onesie_pink": (255, 160, 190), "onesie_flowers": (255, 230, 240), "romper_bunny": (255, 150, 200),
+CLOTH_COLOR = {"swaddle": (250, 250, 250), "newborn_yellow": (255, 240, 150), "onesie_butterfly": (210, 180, 240),
+               "onesie_kitty": (240, 110, 160), "onesie_tiger": (250, 150, 40), "onesie_whale": (90, 150, 230),
+               "overall_baby": (160, 160, 165), "uniform_girl": (30, 40, 90), "uniform_boy": (250, 250, 250),"onesie_pink": (255, 160, 190), "onesie_flowers": (255, 230, 240), "romper_bunny": (255, 150, 200),
                "tutu_baby": (255, 190, 215), "dress_yellow": (255, 215, 60), "dress_strawberry": (220, 50, 60),
                "dress_summer": (130, 200, 250), "leggings_hearts": (255, 170, 200), "dress_lace": (250, 250, 250),
                "dress_eid": (240, 170, 150), "omani_girl": (170, 80, 160), "jalabiya": (60, 200, 190),
@@ -346,7 +539,12 @@ RECIPES = [
 
 SONGS = [("نجمة صغيرة", "c_song_twinkle"), ("الأخ جاك", "c_song_jacques"), ("تهويدة برامز", "c_song_brahms")]
 
-HELP = ("حياة الطفل. فوق وتحت تتنقلين بين اللي تقدرين تسوينه في المكان اللي أنتِ فيه، وإنتر تختارين. "
+HELP = ("محاكاة الحياة الطبيعية: تربين الطفل من يوم الولادة لين أول يوم في المدرسة، في تسع مراحل. "
+        "كل مرحلة لها مهام، وزر إم يقول لك المهام الباقية، ولما تخلصينها تنفتح المرحلة اللي بعدها. "
+        "شغل الأم عشان الفلوس: الصالون، وشغل التنظيف في بيوت الزبونات، والتوصيل بالسيارة، والخياطة في غرفة الخياطة، "
+        "ومشروع الأكل وطلبات الكيك في المطبخ. ونظافة البيت مهمة: نظفي من قوائم الغرف، لأن البيت الوسخ يمرض الأطفال. "
+        "لو مرض الطفل: الدكتورة في المستشفى تكتب وصفة، وبعدين الصيدلية تعطيك الدوا، والطفل يتعافى. "
+        "فوق وتحت تتنقلين بين اللي تقدرين تسوينه في المكان اللي أنتِ فيه، وإنتر تختارين. "
         "داخل أي نشاط: مسافة تسوين الخطوة، يمين ويسار تختارين، إنتر توافقين، وإسكيب توقفين النشاط. "
         "سي يقول حال الطفل وعمره وعملاتك. آي يقول أغراضك في البيت. آر يعيد آخر كلام. "
         "في السوق: مسافة على أي غرض تسمعين وصفه، وإنتر تحطينه في العربة. "
@@ -362,8 +560,12 @@ HELP = ("حياة الطفل. فوق وتحت تتنقلين بين اللي ت�
         "بيج أب وبيج داون للصوت، وإسكيب يوقف اللعبة.")
 
 
-def count_word(n, one, many):
-    """٣ إلى ١٠ بالجمع، والباقي بالمفرد: ٣ ألعاب، ١٨ لعبة."""
+def count_word(n, one, many, two=None):
+    """٣ إلى ١٠ بالجمع، والباقي بالمفرد: ٣ ألعاب، ١٨ لعبة. وحدة واثنين بكلمة."""
+    if n == 1:
+        return f"{one} وحدة" if one.endswith("ة") else f"{one} واحد"
+    if n == 2 and two:
+        return two
     return f"{n} {many if 3 <= n <= 10 else one}"
 
 
@@ -399,14 +601,21 @@ def _vaccine_done(s, _):
 
 def _medicine_check(s):
     if not s.sick:
-        return f"{s.kid['name']} مو مريض{s.t('ة', '')}، ما يحتاج دوا."
+        return f"{s.kid['name']} مو مريض{s.t('ة', '')}، ما {s.t('تحتاج', 'يحتاج')} دوا."
+    if not s.prescription:
+        return f"الصيدلي يقول: أبي وصفة الدكتورة أول. {s.t('وديها', 'وديه')} المستشفى للفحص، وبعدين ارجعي."
     return None
 
 
 def _medicine_done(s, _):
     s.sick = False
     s.prescription = False
-    return f"شربتي {s.kid['name']} الدوا. الحرارة بتنزل، و{s.t('بترتاح', 'بيرتاح')} قريب."
+    s.neglect = 0.0
+    s.immune_until = time.time() + 900
+    s.st["energy"] = max(s.st["energy"], 60)
+    s.memory("cured", "أول مرة [مرضت|مرض] و[تعالجت|تعالج] بعد الدكتورة والصيدلية", "c_h_pills")
+    return (f"شربتي {s.kid['name']} الدوا، والحرارة نزلت. {s.kid['name']} {s.t('تعافت', 'تعافى')} خلاص! "
+            f"انتبهي ل{s.t('ها', 'ه')}: أكل ونظافة عشان ما {s.t('ترجع تمرض', 'يرجع يمرض')}.")
 
 
 def _fuel_check(s):
@@ -555,6 +764,7 @@ PLACE_ACTS = {
          "done": "السيارة تلمع! و{n} [انبسطت|انبسط] من الفرش الملونة.", "effects": {"fun": 12}, "voice": "laugh"},
     ],
 }
+PLACE_ACTS.update(PLACE_ACTS_EXTRA)
 
 # ====================================================================== الأنشطة
 class Activity:
@@ -627,6 +837,9 @@ class Activity:
             self.say(msg, interrupt=False)
         self.s.reward(coins, grow)
         self.done = True
+        self.s.event("act:" + type(self).__name__)
+        if isinstance(self, PlaceAct):
+            self.s.event("spec:" + self.spec["name"])
 
     def update(self, dt):
         self.busy = max(0.0, self.busy - dt)
@@ -650,7 +863,10 @@ class Steps(Activity):
         txt, _, n, _ = self.plan[self.step]
         more = {1: " اضغطي مسافة.", 2: " اضغطي مسافة مرتين.", 3: " اضغطي مسافة ثلاث مرات.",
                 4: " اضغطي مسافة أربع مرات."}.get(n, f" اضغطي مسافة {n} مرات.")
-        return txt.format(n=self.n) + more
+        import re
+        txt = txt.replace("{n}", self.n).replace("{h}", self.t("ها", "ه"))
+        txt = re.sub(r"\[([^|\]]*)\|([^\]]*)\]", lambda m: m.group(1) if self.kid["fem"] else m.group(2), txt)
+        return txt + more
 
     def space(self):
         if self.busy:
@@ -1258,6 +1474,8 @@ class Play(Activity):
         self.s.play_points = 0
         if pts >= 10:
             self.s.reward(min(10, int(pts / 5)), min(10, int(pts / 5)))
+            self.s.event("act:Play")
+        self.s.set_house(self.s.house_clean() - min(10, pts / 6))
         self.done = True
 
     def space(self):
@@ -1786,7 +2004,7 @@ class Drive(Activity):
         self.busy = 999
         self.s.set_amb("c_amb_engine", 0.4)
         self.say(f"في الطريق إلى {self.dest_name()}...", interrupt=False)
-        if self.dest == "salon":
+        if self.dest in WORK_GRANDMA:
             self.later(3.5, lambda: self.say(f"مريتي بيت الجدة وخليتي {self.s.names()} عندها.", interrupt=False))
         if random.random() < 0.5:
             self.later(3, lambda: s.voice("happy", 0.5))
@@ -1821,7 +2039,7 @@ class Drive(Activity):
             self.eng_start()
             self.say("يلا نسوق! امسكي سهم فوق عشان تمشين، وسهم تحت فرامل. يمين ويسار تلفين لما أقول لك، "
                      "ومسافة البوري. خليني أدلك.")
-            if self.dest == "salon":
+            if self.dest in WORK_GRANDMA:
                 self.later(6, lambda: self.say(f"مريتي بيت الجدة وخليتي {self.n} عندها.", interrupt=False))
             return
         if self.phase in ("drive", "wait_light", "turning"):
@@ -1995,6 +2213,7 @@ class Drive(Activity):
         self.eng_stop()
         self.snd("c_cardoor", 0.85)
         if self.dest == "home":
+            self.later(4.7, lambda: self.s.event("place:home"))
             self.later(1.2, lambda: self.snd("c_frontdoor", 0.85))
             self.later(4.5, lambda: self.s.enter_place("living"))
             self.later(4.6, lambda: setattr(self, "done", True))
@@ -2652,7 +2871,7 @@ class Album(Activity):
 
     def show(self):
         a = self.items[self.ci]
-        age = STAGES[min(a.get("age", 0), len(STAGES) - 1)]["age"]
+        age = a.get("age_t") or STAGES[min(a.get("age", 0), len(STAGES) - 1)]["age"]
         self.snd("c_page", 0.6)
         self.say(f"{self.ci + 1} من {len(self.items)}: {a['t']}. كان عمر{self.t('ها', 'ه')} {age}.", interrupt=True)
         self.later(0.6, self.play)
@@ -2676,6 +2895,292 @@ class Album(Activity):
     def enter(self):
         self.say("سكرتي الألبوم.")
         self.done = True
+
+
+# ---------------------------------------------------------------- شغل الأم: تنظيف بيوت
+CLEAN_TASKS = [
+    ("شفط السجاد", [("شغلي المكنسة الكهربا.", "c_j_vacuum", 1), ("مري على السجاد كله.", "c_j_vacuum", 2)]),
+    ("مسح الأرض", [("عبي السطل مويه وصابون.", "c_fill", 1), ("امسحي البلاط.", "c_j_mop", 3)]),
+    ("غسيل الصحون", [("صبي الصابون على الإسفنجة.", "c_j_spray", 1), ("اغسلي الصحون.", "c_j_dishes", 2)]),
+    ("الغسيل", [("حطي الملابس في الغسالة وشغليها.", "c_j_wmach", 1), ("طبقي الملابس النظيفة.", "c_cloth", 3)]),
+    ("تنظيف الشبابيك", [("رشي منظف الزجاج.", "c_j_spray", 2), ("امسحي بالمساحة.", "c_j_squeegee", 2)]),
+    ("ترتيب غرف النوم", [("نفضي البطانيات.", "c_j_sheets", 2), ("رتبي المخدات.", "c_blanket", 1)]),
+    ("تنظيف الحمامات", [("رشي المنظف.", "c_j_spray", 2), ("فركي ولمعي.", "c_wipe", 2)]),
+    ("الزبالة", [("لمي أكياس الزبالة.", "c_bag", 1), ("طلعيها للحاوية.", "c_j_trash", 1)]),
+]
+CLIENTS = ["أم سالم", "أم خالد", "أم ريم", "الأستاذة مريم", "أم عبدالله", "أم ليلى", "الدكتورة هند", "أم يوسف"]
+
+
+class CleanJob(Activity):
+    """شركة التنظيف: كل بيت فيه طلبات، كل ما خلصتي أسرع وأتقن زاد البقشيش."""
+    name = "شغل التنظيف"
+
+    def start(self):
+        self.client = random.choice(CLIENTS)
+        self.tasks = random.sample(CLEAN_TASKS, random.randint(3, 4))
+        self.ti = 0
+        self.si = 0
+        self.pressed = 0
+        self.t0 = time.time()
+        self.snd("c_j_doorbell", 0.7)
+        names = "، ".join(t[0] for t in self.tasks)
+        self.say(f"بيت {self.client}. الشغل المطلوب: {names}. اضغطي مسافة عشان تشتغلين.", interrupt=True)
+
+    def instr(self):
+        task = self.tasks[self.ti]
+        txt, _, n = task[1][self.si]
+        left = n - self.pressed
+        return f"{txt} اضغطي مسافة" + (f" {left} مرات." if left > 1 else ".")
+
+    def space(self):
+        if self.busy or self.ti >= len(self.tasks):
+            return
+        task = self.tasks[self.ti]
+        txt, snd, n = task[1][self.si]
+        self.snd(snd, 0.8)
+        self.pressed += 1
+        self.busy = 1.0
+        if self.pressed < n:
+            return
+        self.pressed = 0
+        self.si += 1
+        if self.si < len(task[1]):
+            self.later(1.0, lambda: self.say(self.tasks[self.ti][1][self.si][0], interrupt=False))
+            return
+        self.si = 0
+        self.ti += 1
+        self.later(0.9, lambda: self.snd("c_d_chime", 0.5))
+        if self.ti < len(self.tasks):
+            nxt = self.tasks[self.ti]
+            self.later(1.2, lambda: self.say(f"خلصتي {task[0]}. الحين {nxt[0]}: {nxt[1][0][0]}", interrupt=False))
+        else:
+            self.later(1.2, self.pay)
+
+    def pay(self):
+        secs = time.time() - self.t0
+        base = 10 * len(self.tasks)
+        tip = 10 if secs < 25 * len(self.tasks) else 4 if secs < 40 * len(self.tasks) else 0
+        stars = 5 if tip >= 10 else 4 if tip else 3
+        self.snd("c_paydone", 0.7)
+        self.s.event("job")
+        self.finish(base + tip, 0, f"{self.client} شافت البيت يلمع! عطتك {stars} نجوم، ودفعت {count_word(base, 'عملة', 'عملات')}"
+                    + (f" وبقشيش {tip}." if tip else "."))
+
+
+# ---------------------------------------------------------------- شغل الأم: الخياطة في البيت
+TAILOR_ORDERS = [
+    ("تقصير دشداشة", 12, [("قيسي الطول.", "c_j_tape", 1), ("قصي الزيادة.", "c_j_scissors", 1), ("خيطي الحاشية.", "c_j_sew", 2), ("كويها.", "c_j_iron", 1)]),
+    ("تطريز كمة", 15, [("ثبتي الكمة في الطارة.", "c_cloth", 1), ("طرزي بالخيط الملون.", "c_j_sew", 3)]),
+    ("تصليح عباية", 10, [("دوري الشق.", "c_cloth", 1), ("خيطيه.", "c_j_sew", 2), ("كويها.", "c_j_iron", 1)]),
+    ("فستان عيد لبنت صغيرة", 30, [("قيسي البنت.", "c_j_tape", 2), ("قصي القماش.", "c_j_scissors", 2), ("خيطي الفستان.", "c_j_sew", 3), ("ركبي الترتر.", "c_s_tape", 1), ("كويه.", "c_j_iron", 1)]),
+    ("تفصيل جلابية", 25, [("قيسي.", "c_j_tape", 1), ("قصي القماش.", "c_j_scissors", 2), ("خيطي.", "c_j_sew", 3), ("كويها.", "c_j_iron", 1)]),
+    ("تضييق بنطلون", 8, [("قيسي الخصر.", "c_j_tape", 1), ("خيطي من الجنب.", "c_j_sew", 2)]),
+]
+
+
+class Tailor(Activity):
+    name = "طلبات الخياطة"
+
+    def start(self):
+        self.order = random.choice(TAILOR_ORDERS)
+        self.client = random.choice(CLIENTS)
+        self.si = 0
+        self.pressed = 0
+        self.snd("c_j_knock", 0.7)
+        self.later(1.5, lambda: self.snd("c_creak", 0.5))
+        self.say(f"{self.client} جات بطلب: {self.order[0]}، والأجرة {count_word(self.order[1], 'عملة', 'عملات')}. "
+                 f"اضغطي مسافة عشان تبدين. {self.order[2][0][0]}", interrupt=True)
+        self.busy = 2.0
+
+    def space(self):
+        if self.busy or self.si >= len(self.order[2]):
+            return
+        txt, snd, n = self.order[2][self.si]
+        self.snd(snd, 0.8)
+        self.pressed += 1
+        self.busy = 1.1
+        if self.pressed < n:
+            return
+        self.pressed = 0
+        self.si += 1
+        if self.si < len(self.order[2]):
+            self.later(1.1, lambda: self.say(self.order[2][self.si][0], interrupt=False))
+        else:
+            self.later(1.2, self.deliver)
+
+    def deliver(self):
+        self.snd("c_bag", 0.6)
+        tip = random.choice([0, 2, 5])
+        self.s.event("job")
+        self.later(0.8, lambda: self.snd("c_coins", 0.6))
+        self.finish(self.order[1] + tip, 0, f"{self.client} لبست وانبسطت! دفعت {count_word(self.order[1], 'عملة', 'عملات')}"
+                    + (f" وزادت {tip} شكر." if tip else "."))
+
+
+# ---------------------------------------------------------------- شغل الأم: كيك بالطلب
+CAKES = ["كيكة شوكولاتة", "كيكة فانيلا بالفراولة", "كيكة زعفران وهيل", "كيكة تمر", "كب كيك ملون"]
+
+
+class CakeOrder(Activity):
+    name = "طلبات الكيك"
+    STEPS = [("اكسري البيض في الوعاء.", "c_f_egg", 2), ("اخفقي بالخلاط.", "c_j_mixer", 1),
+             ("صبي العجينة في القالب.", "c_pourw", 1), ("دخليها الفرن.", "c_b_oven", 1),
+             ("زيني بالكريمة.", "c_j_whisk", 2), ("حطيها في العلبة.", "c_j_box", 1)]
+
+    def start(self):
+        self.cake = random.choice(CAKES)
+        self.client = random.choice(CLIENTS)
+        self.price = random.choice([25, 30, 35, 40])
+        self.si = 0
+        self.pressed = 0
+        self.snd("c_phone", 0.6) if "c_phone" in self.s.app.sounds.snd else self.snd("c_j_doorbell", 0.6)
+        self.say(f"طلب جديد من {self.client}: {self.cake} لعيد ميلاد، بـ {self.price} عملة. "
+                 f"اضغطي مسافة. {self.STEPS[0][0]}", interrupt=True)
+        self.busy = 1.5
+
+    def space(self):
+        if self.busy or self.si >= len(self.STEPS):
+            return
+        txt, snd, n = self.STEPS[self.si]
+        self.snd(snd, 0.8)
+        self.pressed += 1
+        self.busy = 1.1
+        if self.pressed < n:
+            return
+        self.pressed = 0
+        self.si += 1
+        if self.si == 4:
+            self.busy = 3.0
+            self.later(2.6, lambda: self.snd("c_k_ding", 0.7))
+            self.later(2.9, lambda: self.say("الكيكة استوت وريحتها في البيت كله! " + self.STEPS[4][0], interrupt=False))
+            return
+        if self.si < len(self.STEPS):
+            self.later(1.1, lambda: self.say(self.STEPS[self.si][0], interrupt=False))
+        else:
+            self.later(1.0, lambda: self.snd("c_j_doorbell", 0.7))
+            self.later(2.0, self.paid)
+
+    def paid(self):
+        self.s.event("job")
+        self.snd("c_paydone", 0.6)
+        if random.random() < 0.5:
+            self.later(0.5, lambda: self.s.voice_all("happy", 0.6))
+        self.finish(self.price, 0, f"{self.client} استلمت الكيكة ودفعت {self.price} عملة. قالت بتطلب منك كل مناسبة!")
+
+
+# ---------------------------------------------------------------- حفلة عيد الميلاد
+class Birthday(Steps):
+    name = "حفلة عيد الميلاد"
+
+    def steps(self):
+        age = {3: 1, 7: 5}.get(self.s.level, max(1, self.s.stage))
+        self.candles = age
+        return [("علقي البالونات الملونة.", "c_cloth", 2, 0.8),
+                ("حطي الكيكة على الطاولة.", "c_k_plate", 1, 1.0),
+                (f"ولعي {'الشمعة' if age == 1 else str(age) + ' شمعات'}.", "c_match", 1, 1.2),
+                ("الكل يصفق!", "c_kids_clap", 1, 2.0),
+                (f"ساعدي {self.n} [تطفي|يطفي] الشمع: انفخوا!", "c_candle_blow", 1, 1.5),
+                ("زمارات الحفلة!", "c_party_horn", 2, 1.0),
+                ("قطعي الكيكة.", "c_b_knife", 1, 1.0)]
+
+    def intro(self):
+        return f"حفلة عيد ميلاد {self.s.names()}! الحفلة تكلف ١٥ عملة للكيكة والبالونات. "
+
+    def start(self):
+        if self.s.coins < 15:
+            self.say("تحتاجين ١٥ عملة للكيكة والبالونات. اشتغلي شوي وارجعي.")
+            self.done = True
+            return
+        self.s.coins -= 15
+        super().start()
+
+    def on_press(self, step, count):
+        if step in (4, 5):
+            self.later(0.5, lambda: self.s.voice_all("laugh", 0.85))
+
+    def complete(self):
+        s = self.s
+        s.both(lambda: s.bump({"fun": 30, "love": 15, "hunger": 10}))
+        s.memory(f"birthday{self.candles}", f"عيد الميلاد رقم {self.candles}، [طفت|طفى] الشمع وضحك[ت|] من قلب", "c_candle_blow")
+        self.finish(5, 0, f"أحلى حفلة! {self.n} {self.t('أكلت', 'أكل')} كيك و{self.t('لعبت', 'لعب')} بالبالونات.")
+
+
+# ---------------------------------------------------------------- دروس العد
+class Learn(Activity):
+    """اسمعي كم مرة دق الجرس، واضغطي الرقم: نفس اللي {n} يتعلمه."""
+    name = "دروس العد"
+
+    def start(self):
+        self.top = 5 if self.age < 5 else 9
+        self.round = 0
+        self.right = 0
+        self.ans = None
+        self.say(f"درس العد مع {self.n}! بيدق الجرس كم مرة، عدي معا{self.t('ها', 'ه')} واضغطي الرقم من فوق الكيبورد. "
+                 "مسافة تعيدين الدقات.", interrupt=True)
+        self.later(4.5, self.ask)
+        self.busy = 4.5
+
+    def ask(self):
+        if self.done:
+            return
+        self.ans = random.randint(1, self.top)
+        self.ring()
+
+    def ring(self):
+        for i in range(self.ans):
+            self.later(0.55 * i, lambda: self.snd("c_d_chime", 0.7))
+        self.busy = 0.55 * self.ans + 0.2
+
+    def space(self):
+        if self.ans and not self.busy:
+            self.ring()
+
+    def number(self, k):
+        if self.busy or not self.ans:
+            return
+        self.round += 1
+        if k == self.ans:
+            self.right += 1
+            self.snd("c_pencil", 0.6)
+            self.later(0.4, lambda: self.s.voice("laugh", 0.7))
+            self.say(f"صح! {k}. {self.n} {self.t('كتبت', 'كتب')} الرقم في الدفتر.", interrupt=True)
+        else:
+            self.say(f"لا، كانت {self.ans}. نعيد مرة ثانية.", interrupt=True)
+        self.ans = None
+        self.busy = 2.5
+        if self.round >= 5:
+            self.later(2.5, self.end)
+        else:
+            self.later(2.5, self.ask)
+
+    def end(self):
+        self.s.st["fun"] = min(100, self.s.st["fun"] + 10)
+        self.finish(2 + self.right, 0, f"خلص الدرس: {self.right} صح من خمسة. {self.n} {self.t('شاطرة', 'شاطر')}!")
+
+
+# ---------------------------------------------------------------- صباح أول يوم مدرسة
+class SchoolMorning(Steps):
+    name = "تجهيز المدرسة"
+    STEPS = [("المنبه يرن! صحي {n}.", "c_alarm", 1, 1.6),
+             ("غسلي وجه{h}.", "c_fill", 1, 1.0),
+             ("فرشي أسنان{h}.", "c_teeth", 2, 0.8),
+             ("لبسي{h} زي المدرسة.", "c_cloth", 2, 0.8),
+             ("فطور: خبز وجبن وحليب.", "c_eat", 2, 0.8),
+             ("حطي علبة الأكل في الشنطة.", "c_zip", 1, 1.0)]
+
+    def intro(self):
+        return "صباح أول يوم مدرسة! "
+
+    def steps(self):
+        st = list(self.STEPS)
+        if self.kid["fem"]:
+            st.insert(4, ("مشطي شعر{h} وسوي ل{h} ضفيرة.", "c_hairbrush", 2, 0.8))
+        return st
+
+    def complete(self):
+        _school_morning_wear(self.s)
+        self.s.bump({"hunger": 30, "clean": 25})
+        self.finish(3, 0, f"{self.n} {self.t('جاهزة', 'جاهز')}! روحي باب البيت واطلعي بالسيارة للمدرسة.")
 
 
 ACT_MEMORY = {
@@ -2709,9 +3214,10 @@ ACT_KEYS = {}
 class CareScene:
     KID_FIELDS = ("kid_id", "kid", "st", "stage", "growth", "toys", "clothes", "wearing", "diaper", "potty", "sick",
                   "prescription", "vaccines", "cough_t", "diaper_at", "asleep", "calm", "crying", "mood", "vch",
-                  "voice_t", "breath_t", "album", "pan", "scared", "wear")
+                  "voice_t", "breath_t", "album", "pan", "scared", "wear", "neglect",
+                  "immune_until", "level", "done_levels", "progress")
 
-    def __init__(self, app, kid_id):
+    def __init__(self, app, kid_id, level=None):
         self.app = app
         self.timers = []
         life = app.profile.setdefault("life", {})
@@ -2719,6 +3225,10 @@ class CareScene:
         self.other = None
         ids = ["nour", "fahd"] if self.twins else [kid_id]
         saves = [life.get(i) or {} for i in ids]
+        # حياة جديدة من يوم الولادة: أول مرة، أو حفظ قديم قبل نظام المراحل
+        fresh = [i for i, sv in zip(ids, saves) if "level" not in sv]
+        for i in fresh:
+            life.pop(i, None)
         if "_wallet" not in life:
             life["_wallet"] = int(saves[0].get("coins", 60))
         if "_inv" not in life:
@@ -2765,7 +3275,7 @@ class CareScene:
         self.thirst_t = time.time() + 60
         self.part = day_part(self.clock)
         self.drops = [(random.random(), random.random(), random.uniform(0.7, 1.3)) for _ in range(140)]
-        self.first = not any(saves)
+        self.first = bool(fresh) and not self.twins
         self.set_amb("c_amb_home", 0.25)
         self.refresh_layers()
         k = self.kid
@@ -2775,20 +3285,22 @@ class CareScene:
             msg = (f"{a} و{b} معك! {a} على يسارك و{b} على يمينك، تسمعين كل واحد من جهته. "
                    f"زر تاب تنتقلين بينهم، والحين أنتِ مع {a}. كل اللي تسوينه يكون للي أنتِ معه، "
                    f"وانتبهي للثاني لا يبكي. {when} أنتِ في {self.room_name()}. إف وَن للمساعدة.")
-        elif self.first:
-            msg = (f"هذي {k['name']}، عمر{self.t('ها', 'ه')} {STAGES[0]['age']}. {self.t('بتكبر', 'بيكبر')} معك لين خمس سنين. "
-                   f"كل ما اهتميتي في{self.t('ها', 'ه')} جمعتي عملات، وبالعملات تشترين من السوق. "
-                   f"عندك ٦٠ عملة، وعلبة حليب فيها ٣٠ ملعقة، وعشر حفاضات. {when} "
-                   f"أنتِ في {self.room_name()}. فوق وتحت تختارين، وإنتر تسوين. إف وَن للمساعدة.")
+        elif self.first or level is not None:
+            msg = (f"محاكاة الحياة الطبيعية. بتربين {k['name']} من يوم {self.t('ولادتها', 'ولادته')} لين أول يوم في المدرسة، "
+                   f"في {len(LEVELS)} مراحل، وكل مرحلة تنفتح لما تخلصين اللي قبلها. "
+                   f"معك {self.coins} عملة. فوق وتحت تختارين، وإنتر تسوين، وإم تسمعين المهام، وإف وَن للمساعدة.")
         else:
-            msg = (f"رجعتي ل{k['name']}، عمر{self.t('ها', 'ه')} {STAGES[self.stage]['age']}. "
-                   f"معك {self.coins} عملة. {when} أنتِ في {self.room_name()}.")
+            left = len(self.missions_left())
+            msg = (f"رجعتي ل{k['name']}، عمر{self.t('ها', 'ه')} {self.age_text()}. المرحلة {self.level + 1}: "
+                   f"{self.lvl()['title']}، باقي {left} مهام. معك {self.coins} عملة. {when} أنتِ في {self.room_name()}.")
         app.say(msg, interrupt=True)
         self.later(1.5, lambda: self.voice("happy", 0.7))
         if self.twins:
             self.later(2.6, lambda: self.voice_of(KIDS[self.other["kid_id"]], "happy", 0.7))
-        if self.first:
-            self.memory_all("home", "أول يوم معك في البيت", "voice:coo", quiet=True)
+        if not self.twins and (self.first or (level is not None and level != self.level)):
+            self.start_level(0 if self.first and level is None else level, fresh=True)
+            if self.level == 0:
+                self.memory("born", "يوم [ولدت|ولد]، وأول مرة شفتي[ها|ه]", "voice:cry", quiet=True)
 
     # ------------------------------------------------ الطفل: تحميل وتبديل
     def load_kid(self, kid_id):
@@ -2802,6 +3314,7 @@ class CareScene:
         self.clothes = list(saved.get("clothes") or (["onesie_pink"] if self.kid["fem"] else ["onesie_blue"]))
         self.wearing = saved.get("wearing") or self.clothes[0]
         self.wear = dict(saved.get("wear") or {"body": self.wearing})
+        self.ensure_wardrobe()
         self.diaper = int(saved.get("diaper", 0))
         self.potty = float(saved.get("potty", 0))
         self.sick = bool(saved.get("sick", False))
@@ -2819,7 +3332,156 @@ class CareScene:
         self.breath_t = 2.0
         self.pan = 0.0
         self.scared = 0
+        self.neglect = 0.0
+        self.immune_until = 0.0
+        self.level = int(saved.get("level", 0))
+        self.done_levels = list(saved.get("done_levels") or [])
+        self.progress = dict(saved.get("progress") or {})
         return saved
+
+    # ------------------------------------------------ المراحل
+    def age_text(self):
+        return LEVELS[min(self.level, len(LEVELS) - 1)]["age"]
+
+    def lvl(self):
+        return LEVELS[min(self.level, len(LEVELS) - 1)]
+
+    def all_done(self):
+        return len(self.done_levels) >= len(LEVELS) and self.level == len(LEVELS) - 1
+
+    def missions(self):
+        return [(k, _lvl_text(self, txt), n) for k, txt, n in self.lvl()["missions"]]
+
+    def level_need(self, key):
+        for k, _, n in self.missions():
+            if k == key and self.progress.get(k, 0) < n:
+                return True
+        return False
+
+    def missions_left(self):
+        return [(k, txt, n - self.progress.get(k, 0)) for k, txt, n in self.missions()
+                if self.progress.get(k, 0) < n]
+
+    def missions_say(self):
+        L = self.lvl()
+        left = self.missions_left()
+        total = len(self.missions())
+        head = f"المرحلة {self.level + 1} من {len(LEVELS)}: {L['title']}. "
+        if self.all_done() and not left:
+            return self.app.say(head + "خلصتي كل المراحل! تقدرين تكملين تلعبين براحتك.", interrupt=True)
+        if not left:
+            return self.app.say(head + "خلصتي كل المهام.", interrupt=True)
+        parts = [f"{txt}" + (f"، باقي {c} مرات" if c > 2 else "، باقي مرتين" if c == 2 else "") for _, txt, c in left]
+        self.app.say(head + f"خلصتي {total - len(left)} من {total} مهام. الباقي: " + "، ".join(parts) + ".",
+                     interrupt=True)
+
+    def event(self, key):
+        """كل شي تسوينه يتحسب في مهام المرحلة."""
+        if self.with_grandma and not key.startswith(("job", "place:")):
+            return
+        for k, txt, n in self.missions():
+            if k == key and self.progress.get(k, 0) < n:
+                self.progress[k] = self.progress.get(k, 0) + 1
+                c = self.progress[k]
+                left = len(self.missions_left())
+                if c >= n:
+                    self.later(2.8, lambda: self.app.sounds.play("c_d_chime", 0.6))
+                    msg = f"مهمة خلصت: {txt}." + (f" باقي {left} مهام." if left > 2 else
+                                                   " باقي مهمتين." if left == 2 else " باقي مهمة وحدة." if left == 1 else "")
+                    self.later(3.0, lambda m=msg: self.app.say(m, interrupt=False))
+                if not left:
+                    self.later(5.0, self.complete_level)
+                return
+
+    def complete_level(self):
+        if self.missions_left():
+            return
+        n = self.level + 1
+        if n not in self.done_levels:
+            self.done_levels.append(n)
+        self.app.sounds.play("c_kids_clap", 0.7)
+        self.later(0.6, lambda: self.app.sounds.play("c_coins", 0.7))
+        self.later(0.8, lambda: self.voice("laugh", 0.9))
+        self.coins += 30
+        if n >= len(LEVELS):
+            self.later(1.5, lambda: self.app.sounds.play("c_party_horn", 0.6))
+            self.memory("finale", "ربيت[يها|يه] من أول يوم في حيات[ها|ه] لين أول يوم مدرسة", "c_school_bell")
+            self.app.say(f"مبروك! خلصتي كل المراحل! ربيتي {self.kid['name']} من أول يوم في {self.t('حياتها', 'حياته')} "
+                         f"لين أول يوم في المدرسة. هدية ٣٠ عملة. تقدرين تكملين تلعبين وتشتغلين براحتك، "
+                         f"وتسمعين ألبوم الذكريات من الصالة.", interrupt=True)
+            self.save()
+            return
+        self.app.say(f"أحسنتي! خلصتي المرحلة {n}: {LEVELS[n - 1]['title']}. هدية ٣٠ عملة. "
+                     f"انفتحت المرحلة {n + 1}: {LEVELS[n]['title']}.", interrupt=True)
+        self.later(7.0, lambda: self.start_level(n))
+
+    def start_level(self, i, fresh=False):
+        """تبدين مرحلة: عمر الطفل يتغير، والمهام تبدا من جديد."""
+        old_stage = self.stage
+        self.level = i
+        L = self.lvl()
+        self.stage = L["stage"]
+        self.progress = {}
+        if fresh or L.get("start"):
+            self.st = {k: 75.0 for k, _ in NEEDS}
+            self.diaper = 0
+            self.potty = 0
+            self.sick = False
+            self.prescription = False
+        if self.stage >= 3:
+            self.diaper = 0
+        self.ensure_wardrobe()
+        if L.get("start") and not self.twins:
+            self.act = None
+            self.enter_place(L["start"])
+        news = ""
+        if self.stage != old_stage and not fresh:
+            if self.stage == 2:
+                self.later(5.5, lambda: self.app.sounds.play("c_firststeps", 0.7, self.pan))
+                self.later(8.5, lambda: self.app.sounds.play("c_clap", 0.6))
+            if self.stage in STAGE_MEMORY:
+                txt, snd = STAGE_MEMORY[self.stage]
+                self.later(8.0, lambda: self.memory(f"stage{self.stage}", txt, snd))
+        intro = _lvl_text(self, L["intro"])
+        mis = "، ".join(txt for _, txt, _ in self.missions())
+        self.app.say(f"المرحلة {i + 1}: {L['title']}. {intro} مهامك: {mis}. زر إم يعيد لك المهام.",
+                     interrupt=not L.get("start"))
+        self.save()
+
+    def open_places(self):
+        lv = self.level + 1
+        out = []
+        for p in PLACE_ORDER:
+            need = PLACE_LEVEL.get(p, 2)
+            if lv < need or self.stage < PLACE_AGE.get(p, 0):
+                continue
+            if p == "school" and lv < 9:
+                continue
+            out.append(p)
+        return out
+
+    def ensure_wardrobe(self):
+        """دايم في الخزانة ١٢ قطعة على الأقل تناسب العمر، مثل الحفاضات في البيت."""
+        sex = "f" if self.kid["fem"] else "m"
+        fit = [c for c in CLOTHES if c[4] <= self.stage <= c[5] and c[6] in ("a", sex)
+               and not c[0].startswith(("uniform", "school"))]
+        have = [c for c in fit if c[0] in self.clothes]
+        order = sorted([c for c in fit if c[0] not in self.clothes],
+                       key=lambda c: (c[7] != "body", c[2]))
+        for c in order:
+            if len(have) >= 12:
+                break
+            self.clothes.append(c[0])
+            have.append(c)
+        body = [c[0] for c in have if c[7] == "body"]
+        if self.wear.get("body") not in [c[0] for c in fit] and body:
+            self.wear["body"] = self.wearing = body[0]
+
+    def house_clean(self):
+        return float(self.app.profile.setdefault("life", {}).get("_house", 80.0))
+
+    def set_house(self, v):
+        self.app.profile.setdefault("life", {})["_house"] = max(0.0, min(100.0, float(v)))
 
     def snap(self):
         return {f: getattr(self, f) for f in self.KID_FIELDS}
@@ -2883,7 +3545,7 @@ class CareScene:
         if any(a["k"] == key for a in self.album):
             return
         text = re.sub(r"\[([^|\]]*)\|([^\]]*)\]", lambda m: m.group(1) if self.kid["fem"] else m.group(2), text)
-        self.album.append({"k": key, "t": text, "s": snd, "age": self.stage})
+        self.album.append({"k": key, "t": text, "s": snd, "age": self.stage, "age_t": self.age_text()})
         if quiet:
             return
         name = self.kid["name"]
@@ -3044,6 +3706,13 @@ class CareScene:
                 self.weather = "clear"
             self.app.say(msg, interrupt=False)
             self.refresh_layers()
+        # البيت يتوسخ شوي شوي، والأطفال يوسخونه أكثر
+        if not self.with_grandma:
+            h0 = self.house_clean()
+            self.set_house(h0 - dt / 60.0 * (1.6 if self.twins else 1.1))
+            if h0 >= 30 > self.house_clean() and self.room in ROOMS:
+                self.app.say("البيت صار وسخ! الأطفال ممكن يمرضون. نظفي من قوائم الغرف: الصالة والمطبخ والحمام.",
+                             interrupt=False)
         self.weather_t -= dt * speed
         if self.weather_t <= 0:
             self.weather_t = random.uniform(240, 480)
@@ -3114,6 +3783,17 @@ class CareScene:
         if self.with_grandma or (self.asleep and kind != "cry"):
             return
         big = self.stage >= 3
+        if self.level <= 1 and kind in ("cry", "fuss") and self.app.sounds.snd.get("c_newborn_cry"):
+            kind = "newborn_cry"
+            names = ["c_newborn_cry"]
+            lst = self.app.sounds.snd.get("c_newborn_cry")
+            if self.vch and self.vch.get_busy():
+                return
+            self.vch = random.choice(lst).play()
+            if self.vch:
+                v = vol * (0.8 if kind == "fuss" else 1) * self.app.sounds.volume
+                self.vch.set_volume(v * min(1, 1 - pan), v * min(1, 1 + pan))
+            return
         if kind == "happy":
             kind = "laugh" if big or random.random() >= 0.65 else "coo"
         if big:
@@ -3227,12 +3907,10 @@ class CareScene:
             extra = {0: "الحفاض نظيف", 1: "الحفاض مبلول", 2: "الحفاض وسخ"}[self.diaper]
         else:
             extra = self.t("تبي", "يبي") + " الحمام" if self.potty > 70 else "ما " + self.t("تبي", "يبي") + " الحمام"
-        grow = STAGES[self.stage]["grow"]
-        if grow:
-            pct = int(100 * self.growth / grow)
-            g = f"عمر{self.t('ها', 'ه')} {STAGES[self.stage]['age']}، و{pct} بالمية لين {self.t('تكبر', 'يكبر')}."
-        else:
-            g = f"عمر{self.t('ها', 'ه')} خمس سنين، {self.t('كبرت', 'كبر')}!"
+        left = len(self.missions_left())
+        total = len(self.missions())
+        g = (f"عمر{self.t('ها', 'ه')} {self.age_text()}، المرحلة {self.level + 1}: {self.lvl()['title']}، "
+             f"خلصتي {total - left} من {total} مهام.")
         sick = (" " + self.t("مريضة", "مريض") + "، " + ("معك وصفة الدكتورة." if self.prescription else "تحتاج دكتور.")) if self.sick else ""
         head = self.head()
         other = ""
@@ -3241,7 +3919,7 @@ class CareScene:
             if self.fight:
                 other += " ويتهاوشون على اللعبة!"
         self.app.say(f"{head}{sick} {g} {'، '.join(parts)}، و{extra}.{other} معك {self.coins} عملة، والبنزين {int(self.fuel)} بالمية. "
-                     f"{clock_text(self.clock)}، و{WEATHER[self.weather]}. أنتِ في {self.room_name()}.", interrupt=True)
+                     f"{clock_text(self.clock)}، و{WEATHER[self.weather]}. نظافة البيت {int(self.house_clean())} بالمية. أنتِ في {self.room_name()}.", interrupt=True)
 
     def inventory(self):
         names = {"milk": "ملعقة حليب", "diapers": "حفاض", "banana": "موز", "rice": "رز", "carrots": "جزر",
@@ -3259,15 +3937,12 @@ class CareScene:
         if coins:
             self.coins += coins
             self.later(0.8, lambda: self.app.sounds.play("c_coins", 0.6))
-            self.later(1.0, lambda: self.app.say(f"كسبتي {coins} عملة.", interrupt=False))
-        if grow and STAGES[self.stage]["grow"]:
-            avg = sum(self.st.values()) / len(self.st)
-            if avg >= 50:
-                self.growth += grow
-            if self.growth >= STAGES[self.stage]["grow"]:
-                self.later(2.5, self.grow_up)
+            self.later(1.0, lambda: self.app.say(f"كسبتي {count_word(coins, 'عملة', 'عملات', 'عملتين')}.", interrupt=False))
+        if grow:
+            self.growth += grow
 
     def grow_up(self):
+        return
         if not STAGES[self.stage]["grow"] or self.growth < STAGES[self.stage]["grow"]:
             return
         self.growth = 0
@@ -3302,6 +3977,7 @@ class CareScene:
 
     def fall_asleep(self):
         self.asleep = True
+        self.event("act:Sleep")
         self.stop_voice()
         self.app.say(f"{self.t('نامت', 'نام')} {self.kid['name']}. {self.t('بتصحى', 'بيصحى')} لحال{self.t('ها', 'ه')} لما "
                      f"{self.t('ترتاح', 'يرتاح')}، أو اختاري النوم مرة ثانية عشان {self.t('تصحينها', 'تصحينه')}.",
@@ -3334,7 +4010,8 @@ class CareScene:
                              "potty": round(self.potty), "stage": self.stage, "growth": round(self.growth, 1),
                              "inv": self.inv, "toys": self.toys, "clothes": self.clothes,
                              "wearing": self.wearing, "sick": self.sick, "prescription": self.prescription,
-                             "vaccines": self.vaccines, "album": self.album, "wear": self.wear}
+                             "vaccines": self.vaccines, "album": self.album, "wear": self.wear,
+                             "level": self.level, "done_levels": self.done_levels, "progress": self.progress}
 
     # ------------------------------------------------ الأماكن
     def room_name(self, r=None):
@@ -3362,6 +4039,15 @@ class CareScene:
             txt, snd = PLACE_MEMORY[p]
             self.memory_all("place_" + p, txt, snd)
         extra = ""
+        self.event("place:" + p)
+        if p == "cleanjob":
+            self.with_grandma = True
+            extra = (f" {self.names()} عند الجدة. شركة التنظيف عطتك بيوت زبونات: كل بيت له شغل، "
+                     "وكل ما خلصتي أسرع زاد البقشيش.")
+        if p == "maternity":
+            extra = " الممرضات حولك، وصوت الأجهزة هادي."
+        if p == "school":
+            extra = " مدرسة كبيرة، ساحتها مليانة طلاب وشنط ملونة."
         if p == "salon":
             self.with_grandma = True
             self.queue = []
@@ -3374,6 +4060,9 @@ class CareScene:
             extra = " معك وصفة الدكتورة، اصرفي الدوا."
         if p == "kinder":
             extra = " روضة فيها ألوان وألعاب ومعلمات."
+        if p == "delivery":
+            self.delivered_here = False
+            extra = " عندك طلب لازم توصلينه."
         if p == "farm":
             extra = (" الجد يستقبلكم بين النخل، والفلج يجري، والغنم والدجاج في الحظيرة."
                      + (" المطر على النخل ريحته حلوة!" if self.weather == "rain" else ""))
@@ -3406,6 +4095,9 @@ class CareScene:
             it.append(self.act_item(f"احضني {self.kid['name']}، {self.t('خايفة', 'خايف')} من الرعد", Hug))
         if self.asleep and r in ROOMS:
             it.append((f"{self.t('صحّيها', 'صحّيه')}", lambda: self.wake(forced=True)))
+        lv = self.level + 1
+        if self.level_need("act:SchoolMorning") and r == "nursery":
+            it.append(self.act_item("جهزي " + self.kid["name"] + " للمدرسة", SchoolMorning))
         if r == "nursery":
             if age < 3:
                 it.append(self.act_item("تغيير الحفاض", Diaper))
@@ -3426,7 +4118,9 @@ class CareScene:
                 it.append(self.act_item("سوي رضاعة", Bottle))
             if age >= 1:
                 it.append(self.act_item("اطبخي أكل", Cook))
-            it.append(self.act_item("مشروع الأكل: استقبلي طلبات وبيعي", FoodBiz))
+            if lv >= 3:
+                it.append(self.act_item("مشروع الأكل: استقبلي طلبات وبيعي", FoodBiz))
+                it.append(self.act_item("طلبات الكيك: اخبزي وبيعي", CakeOrder))
             if self.weather == "hot":
                 it.append(self.act_item(f"عطي {self.kid['name']} مويه باردة", Water))
             it.append(("افتحي الثلاجة", self.fridge))
@@ -3437,7 +4131,17 @@ class CareScene:
                 it.append(self.act_item("تفريش الأسنان", Teeth))
             if age >= 3:
                 it.append(self.act_item("النونية", Potty))
+        elif r == "sewing":
+            if lv >= 3:
+                it.append(self.act_item("طلبات الخياطة: زبونة جديدة", Tailor))
+            else:
+                it.append(("الخياطة تنفتح من المرحلة الثالثة", lambda: self.app.say(
+                    "الحين وقت " + self.kid["name"] + ". شغل الخياطة يبدا من المرحلة الثالثة.", interrupt=True)))
         elif r == "living":
+            if age >= 1:
+                it.append(self.act_item("حفلة عيد ميلاد، ١٥ عملة", Birthday))
+            if age >= 4:
+                it.append(self.act_item("دروس العد", Learn))
             it.append(self.act_item("العبي بالألعاب", Play))
             if age >= 2:
                 it.append(self.act_item("غميضة", HideSeek))
@@ -3452,9 +4156,7 @@ class CareScene:
         elif r == "door":
             if self.weather == "rain" and age >= 1:
                 it.append(self.act_item("العبوا في المطر", RainPlay))
-            for p in PLACE_ORDER:
-                if age < PLACE_AGE.get(p, 0):
-                    continue
+            for p in self.open_places():
                 it.append((f"اطلعي بالسيارة إلى {PLACES[p]}", lambda p=p: self.begin(Drive, p)))
         elif r in ("market", "shop"):
             if r == "shop":
@@ -3462,20 +4164,25 @@ class CareScene:
             for item in self.shop_items():
                 it.append((self.item_label(item), lambda item=item: self.add_cart(item)))
             if self.cart:
-                it.append((f"الكاشير والدفع: {len(self.cart)} أغراض بـ {sum(i['price'] for i in self.cart)} عملة",
+                it.append((f"الكاشير والدفع: {count_word(len(self.cart), 'غرض', 'أغراض', 'غرضين')} بـ {count_word(sum(i['price'] for i in self.cart), 'عملة', 'عملات', 'عملتين')}",
                            lambda: self.begin(Checkout)))
                 it.append(("فضّي العربة", self.empty_cart))
             it.append(self.act_item("حضن", Hug))
             it.append(("ارجعي للسيارة", self.back_to_car))
+        elif r == "cleanjob":
+            it.append(self.act_item("نظفي بيت زبونة جديدة", CleanJob))
+            it.append(("خلصي شغل اليوم وارجعي للسيارة", self.back_to_car))
+        elif r == "delivery" and getattr(self, "delivered_here", False):
+            it.append(("ارجعي للسيارة وخذي طلب ثاني من شغل التوصيل", self.back_to_car))
         elif r in PLACE_ACTS:
             for sp in PLACE_ACTS[r]:
                 if age < sp.get("age", 0):
                     continue
-                label = sp["name"] + (f"، {sp['cost']} عملة" if sp.get("cost") else "")
+                label = sp["name"] + (f"، {count_word(sp['cost'], 'عملة', 'عملات', 'عملتين')}" if sp.get("cost") else "")
                 it.append((label, lambda sp=sp: self.begin(PlaceAct, sp)))
-            if r != "kinder":
+            if r not in ("kinder", "delivery", "school"):
                 it.append(self.act_item("حضن", Hug))
-            it.append(("ارجعي للسيارة", self.back_to_car))
+            it.append(("اطلعي من المستشفى للسيارة" if r == "maternity" else "ارجعي للسيارة", self.back_to_car))
         elif r == "salon":
             it += self.salon_menu()
             it.append(("سكري الصالون وارجعي للسيارة", self.back_to_car))
@@ -3495,11 +4202,12 @@ class CareScene:
             it.append(self.act_item("حضن", Hug))
             it.append(("ارجعي للسيارة", self.back_to_car))
         elif r == "car":
-            for p in PLACE_ORDER:
-                if age < PLACE_AGE.get(p, 0):
-                    continue
+            for p in self.open_places():
                 it.append((f"روحي {PLACES[p]}", lambda p=p: self.begin(Drive, p)))
             it.append(("ارجعي البيت", lambda: self.begin(Drive, "home")))
+        if r in CHORES and self.house_clean() < 95:
+            for sp in CHORES[r]:
+                it.append((sp["name"], lambda sp=sp: self.begin(PlaceAct, sp)))
         if r in ROOMS:
             it += self.walk_items()
         if self.twins:
@@ -3549,7 +4257,7 @@ class CareScene:
 
     def item_label(self, item):
         inn = " (في العربة)" if any(c["id"] == item["id"] for c in self.cart) else ""
-        return f"{item['name']}، {item['price']} عملة{inn}"
+        return f"{item['name']}، {count_word(item['price'], 'عملة', 'عملات', 'عملتين')}{inn}"
 
     def add_cart(self, item):
         if item["kind"] != "market" and any(c["id"] == item["id"] for c in self.cart):
@@ -3576,12 +4284,17 @@ class CareScene:
             elif it["kind"] == "clothes":
                 if it["id"] not in self.clothes:
                     self.clothes.append(it["id"])
+                self.event("buy:uniform" if it["id"].startswith("uniform") else "buy:" + it["id"])
             elif it["kind"] == "toy":
                 if it["id"] not in self.toys:
                     self.toys.append(it["id"])
         self.save()
 
     def back_to_car(self):
+        if self.room == "cleanjob":
+            self.with_grandma = False
+            self.app.say(f"خلصتي شغل اليوم. أخذتي {self.names()} من بيت الجدة.", interrupt=True)
+            self.later(3.0, lambda: self.voice("happy", 0.8))
         if self.room == "salon":
             self.with_grandma = False
             n = len(self.queue)
@@ -3683,6 +4396,8 @@ class CareScene:
             return self.inventory()
         if k == pygame.K_t:
             return self.tell_time()
+        if k == pygame.K_m:
+            return self.missions_say()
         if k == pygame.K_TAB:
             return self.switch_kid()
         if k == pygame.K_r:
@@ -3872,9 +4587,13 @@ class CareScene:
                 self.app.say(f"أوه! {self.kid['name']} ما {self.t('لحقت', 'لحق')} الحمام. لازم حمام وتغيير ملابس.",
                              interrupt=False)
                 self.voice("cry", 0.7)
-        # المرض
-        if not self.sick and (st["clean"] < 25 or st["hunger"] < 15) and random.random() < dt / 120:
+        # المرض: بس لو طال الإهمال، وبعد العلاج فيه مناعة ربع ساعة
+        neglected = st["clean"] < 20 or st["hunger"] < 12 or self.house_clean() < 15
+        self.neglect = max(0.0, self.neglect + (dt if neglected else -dt * 2))
+        if (not self.sick and self.neglect > 90 and time.time() > self.immune_until
+                and random.random() < dt / 30):
             self.sick = True
+            self.neglect = 0.0
             self.app.say(f"{self.kid['name']} {self.t('تعبانة', 'تعبان')}! جسم{self.t('ها', 'ه')} حار و{self.t('تكح', 'يكح')}. "
                          f"{self.t('وديها', 'وديه')} المستشفى.", interrupt=False)
         if self.sick:
@@ -4025,7 +4744,7 @@ class CareScene:
 
     def draw_kid(self, screen, circ, cx, mul, night, focus=False):
         col = CLOTH_COLOR.get(self.wear.get("body"), self.kid["color"])
-        scale = (0.55 + 0.09 * self.stage) * mul
+        scale = (0.42 + 0.06 * self.level) * mul
         cy = int(screen.get_height() * 0.58 + (1 - mul) * 60)
         sleeping = self.asleep
         bounce = 0 if sleeping else 6 * math.sin(self.bob * (6 if self.mood == "happy" else 2) + (1 if self.pan > 0 else 0))
@@ -4083,7 +4802,7 @@ class CareScene:
         screen.blit(panel, (16, 16))
         fs = font(18)
         x0, y0 = 30, 30
-        title = font(22, True).render(ar(f"{self.kid['name']} - {STAGES[self.stage]['age']}"), True, (255, 230, 170))
+        title = font(22, True).render(ar(f"{self.kid['name']} - {self.age_text()} - المرحلة {self.level + 1}"), True, (255, 230, 170))
         screen.blit(title, (x0, y0))
         for i, (k, label) in enumerate(NEEDS):
             v = self.st[k] / 100
